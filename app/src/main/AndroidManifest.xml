@@ -619,6 +619,18 @@
              app's own session PendingIntent targets it; it launches the system
              install confirm dialog (or a shade notification when backgrounded)
              and toasts the result. -->
+        <!-- Receive from iPhone owns an opt-in foreground hotspot/session; never externally started.
+             The Activity supplies consent and permission UI; HCE reuses BadaNdefApduService.
+             Verification: merged manifest plus Android build; physical iOS transfer is separate. -->
+        <activity
+            android:name=".appclip.AppClipReceiveActivity"
+            android:exported="false"
+            android:label="@string/app_clip_title" />
+        <service
+            android:name=".appclip.AppClipHostService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
         <receiver
             android:name=".update.UpdateInstallReceiver"
             android:exported="false" />

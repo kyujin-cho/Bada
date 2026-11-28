@@ -80,6 +80,15 @@ android {
         versionCode = 2026112301
         versionName = "20261123.01"
 
+        // Purpose/Invocation: configure the Receive from iPhone invitation at build time.
+        // Contract: blank fails visibly; the matching iOS/website deployment owns the HTTPS origin.
+        // Verification: generated resource inspection plus AppClipProtocol validation.
+        resValue(
+            "string",
+            "app_clip_invocation_base_url",
+            providers.gradleProperty("appClipInvocationBaseUrl").getOrElse(""),
+        )
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

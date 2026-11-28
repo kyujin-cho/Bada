@@ -39,3 +39,5 @@
 - Stop MdnsAdvertisementGate from flooding the diagnostics log during peer sessions. (#269)
 
 - 2026-11-28 16:21 — Document proposed iPhone-to-Bada App Clip receive flow, source adoption map, protocol and deployment requirements; documentation checks only, no runtime support added.
+
+- 2026-11-28 17:54 — Implement Bada App Clip Android receiver and native iOS sender source; Android assembly and 52 JVM/Robolectric tests pass, with the original unchanged NSD harness failure retained in the journal. APK SHA256 3d5fa8aca60f2310eb07d2b55c32712130a461cf5e2c99f046e0a292221f1ff4 is delivered separately, excluded from Git. Native compilation, signing/domain setup, device UI transfer, terminal teardown ordering and session-qualified consent remain pending.

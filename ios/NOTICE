@@ -1,0 +1,17 @@
+Bada App Clip source provenance
+
+AppClipInvocation.swift, AppClipHotspot.swift, AppClipBootstrap.swift,
+AppClipReverseDownloadServer.swift, AppClipTransferCoordinator.swift,
+AppClipRootView.swift, BadaApp.swift, their protocol tests, and the Android
+AppClipProtocol/AppClipBootstrapServer originate in LocalSend PR #3369:
+https://github.com/localsend/localsend/pull/3369
+https://github.com/IvanChanPing/localsend/tree/f82d092d5fd506d45ec0ee789d4929c5b55ce6c0
+
+Copyright 2022-2026 Tien Do Nam and LocalSend contributors.
+Licensed under the Apache License, Version 2.0; full terms in LICENSE-LocalSend.
+
+Changes for Bada: native Android host/UI and destination adapter, existing
+Bada NFC/hotspot integration, independent native parent/clip project and
+identities, explicit receiver-commit acknowledgement and retryable downloads.
+LocalSend identifiers, Apple team, website and App Store listing are not
+Bada deployment credentials. No LocalSend endorsement is implied.

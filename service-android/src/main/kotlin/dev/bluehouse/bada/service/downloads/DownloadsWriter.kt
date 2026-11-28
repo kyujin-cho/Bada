@@ -71,6 +71,7 @@ internal class DownloadsWriter(
      * @throws java.io.IOException if reservation cannot succeed even
      *   after [maxCollisionAttempts] suffix retries.
      */
+    @Suppress("ThrowsCount") // Reservation, stream and collision rejection retain their original causes.
     fun beginWrite(
         rawFileName: String,
         mimeType: String?,
@@ -103,7 +104,13 @@ internal class DownloadsWriter(
                         if (!isCollision(e)) throw e
                         null
                     } ?: continue
-            val stream = environment.openOutputStream(destination)
+            // Contract: a provider-stream failure must not strand the slot allocated immediately above.
+            // Verification: real pending-file cleanup test with an injected stream-open IOException.
+            val stream =
+                runCatching { environment.openOutputStream(destination) }.getOrElse { failure ->
+                    environment.discard(destination)
+                    throw failure
+                }
             return Handle(environment, destination, stream)
         }
         throw java.io.IOException(
@@ -205,9 +212,11 @@ internal class DownloadsWriter(
          */
         fun commit(lastModifiedTimestampMillis: Long = 0L) {
             if (disposed) return
-            disposed = true
             runCatching { outputStream.close() }
+            // Contract: publication failure leaves discard available to the owning receive factory.
+            // Verification: commit-failure cleanup regression; ACK is emitted only after this returns.
             environment.commit(destination, lastModifiedTimestampMillis)
+            disposed = true
         }
 
         /**
