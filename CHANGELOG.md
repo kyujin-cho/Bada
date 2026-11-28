@@ -37,3 +37,5 @@
 - Fix the send picker's peer-device names to inherit the DayNight theme text color instead of remaining dark in night mode. (#275)
 - Harden the Bluetooth-to-Wi-Fi-Direct bandwidth upgrade: solicit only at upgrade-loop entry while still on Bluetooth, scale the pre-payload offer wait by time since the entry request, and track prior-channel teardown commitment on both roles. (#265, #266, #268)
 - Stop MdnsAdvertisementGate from flooding the diagnostics log during peer sessions. (#269)
+
+- 2026-11-28 16:21 — Document proposed iPhone-to-Bada App Clip receive flow, source adoption map, protocol and deployment requirements; documentation checks only, no runtime support added.

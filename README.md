@@ -151,6 +151,7 @@ toggle in Settings.
 - [NearDrop macOS interop runbook](docs/testing/interop-neardrop-macos.md)
 - [Release builds](docs/release.md)
 - [Research notes](docs/research/)
+- [iOS App Clip receive proposal](docs/research/ios-app-clip-proposal.md)
 - [Agent/contributor guidance](AGENTS.md)
 
 ## Build And Test
