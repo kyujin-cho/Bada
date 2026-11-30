@@ -132,6 +132,15 @@ android {
         // the latest GitHub release tag, so it needs to be generated.
         buildConfig = true
     }
+
+    // Do not embed the encrypted dependency-metadata block in the APK signing
+    // block or AAB: only Google Play can read it, and F-Droid flags it as an
+    // opaque blob that breaks reproducible-build verification.
+    // https://f-droid.org/docs/Reproducible_Builds/
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 }
 
 android.applicationVariants.configureEach {
