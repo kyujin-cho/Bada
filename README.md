@@ -5,8 +5,9 @@ Share / Nearby Share** peers without using Google Play Services for the
 protocol implementation.
 
 It targets interop with stock Android Quick Share, NearDrop on macOS, and
-Quick Share on Windows. AirDrop, AWDL, iPhone discovery, and Apple-side
-interop are out of scope.
+Quick Share on Windows. AirDrop, AWDL and automatic iPhone discovery are
+unsupported. The opt-in native iOS App Clip sender has a separate Android
+host; see [its build and deployment requirements](ios/README.md).
 
 <img src="docs/assets/send-ui.jpg" alt="Bada send UI screenshot" width="360">
 <img src="docs/assets/settings.jpg" alt="Bada settings UI screenshot" width="360">
@@ -151,6 +152,7 @@ toggle in Settings.
 - [NearDrop macOS interop runbook](docs/testing/interop-neardrop-macos.md)
 - [Release builds](docs/release.md)
 - [Research notes](docs/research/)
+- [Native iPhone App Clip sender and Android host](ios/README.md): source, build and deployment instructions.
 - [Agent/contributor guidance](AGENTS.md)
 
 ## Build And Test

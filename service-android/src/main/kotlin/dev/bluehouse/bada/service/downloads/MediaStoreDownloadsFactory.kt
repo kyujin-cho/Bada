@@ -168,7 +168,13 @@ public class MediaStoreDownloadsFactory internal constructor(
         // opening with "rw" and explicitly setting length=0. (#43 will
         // re-purpose this exact file for resume; for now we treat any
         // leftover as stale.)
-        val raf = RandomAccessFile(spoolFile, "rw")
+        // Contract: destination allocation precedes the spool; a failed spool open must discard that slot.
+        // Verification: real non-directory spool-path regression, before any success acknowledgement.
+        val raf =
+            runCatching { RandomAccessFile(spoolFile, "rw") }.getOrElse { failure ->
+                handle.discard()
+                throw failure
+            }
         try {
             raf.setLength(0L)
         } catch (e: java.io.IOException) {
@@ -217,16 +223,22 @@ public class MediaStoreDownloadsFactory internal constructor(
         // commit-from-orchestrator races a pending close we make this
         // idempotent.
         runCatching { entry.channel.close() }
+        var committed = false
         try {
             entry.spoolFile.inputStream().use { input ->
                 entry.handle.outputStream.use { output -> input.copyTo(output) }
             }
             entry.handle.commit(lastModifiedTimestampMillis = entry.lastModifiedTimestampMillis)
+            committed = true
         } finally {
-            // Always delete the spool, even if the copy failed (the
-            // bytes are already in MediaStore at that point and we
-            // do not want to leave temp files behind).
-            runCatching { entry.spoolFile.delete() }
+            // Contract: a failed publish discards the pending destination before retry or sender ACK.
+            // Invocation: Quick Share or App Clip exact-length commit; exceptions propagate unchanged.
+            // Verification: real destination publication-failure regression and Android build.
+            try {
+                if (!committed) entry.handle.discard()
+            } finally {
+                runCatching { entry.spoolFile.delete() }
+            }
         }
         return true
     }

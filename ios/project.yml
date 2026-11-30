@@ -1,0 +1,87 @@
+# Purpose: native parent and embedded App Clip, sharing the same URL/media sender implementation.
+# Invocation: xcodegen generate, then xcodebuild -scheme Bada; no Flutter/Rust dependency.
+# Contract: identities/domain/team are overridable; defaults are unsigned development values.
+# Verification: plist/source-membership checks locally; macOS workflow builds/tests both targets.
+name: Bada
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    BADA_BUNDLE_ID: io.github.ivanchanping.bada
+    APP_CLIP_INVOCATION_BASE_URL: https://example.invalid/clip
+    APP_CLIP_ASSOCIATED_DOMAIN: appclips:example.invalid
+    APP_LINK_ASSOCIATED_DOMAIN: applinks:example.invalid
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Bada:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    info:
+      path: Parent/Info.plist
+      properties:
+        CFBundleDisplayName: Bada
+        AppClipInvocationBaseURL: $(APP_CLIP_INVOCATION_BASE_URL)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    entitlements:
+      path: Parent/Bada.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BADA_BUNDLE_ID)
+    dependencies:
+      - target: BadaClip
+        embed: true
+  BadaClip:
+    type: application.on-demand-install-capable
+    platform: iOS
+    sources: [Sources]
+    info:
+      path: AppClip/Info.plist
+      properties:
+        CFBundleDisplayName: Bada
+        AppClipInvocationBaseURL: $(APP_CLIP_INVOCATION_BASE_URL)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSAppClip:
+          NSAppClipRequestEphemeralUserNotification: false
+          NSAppClipRequestLocationConfirmation: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    entitlements:
+      path: AppClip/BadaClip.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BADA_BUNDLE_ID).Clip
+  BadaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Bada
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BADA_BUNDLE_ID).Tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Bada:
+    build:
+      targets:
+        Bada: all
+    test:
+      targets: [BadaTests]
+    run:
+      config: Debug
+  BadaClip:
+    build:
+      targets:
+        BadaClip: all
+    run:
+      config: Debug

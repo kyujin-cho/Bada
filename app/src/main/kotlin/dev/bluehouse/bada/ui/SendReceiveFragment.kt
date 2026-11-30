@@ -29,6 +29,8 @@ import android.util.Log
 import android.view.View
 import android.widget.Button
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
@@ -42,6 +44,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.shape.MaterialShapes
 import dev.bluehouse.bada.R
+import dev.bluehouse.bada.appclip.AppClipReceiveActivity
 import dev.bluehouse.bada.migration.LegacyPackageDetectorAndroid
 import dev.bluehouse.bada.send.SendActivityInApp
 import dev.bluehouse.bada.service.receiver.MdnsVisibilityOverrideHolder
@@ -225,6 +228,8 @@ internal class SendReceiveFragment : Fragment(R.layout.fragment_send_receive) {
             openTreeLauncher.launch(null)
         }
 
+        installAppClipButton(view)
+
         view.findViewById<Button>(R.id.main_legacy_wvmg_banner_uninstall).setOnClickListener {
             onLegacyWvmgUninstallClicked()
         }
@@ -241,6 +246,28 @@ internal class SendReceiveFragment : Fragment(R.layout.fragment_send_receive) {
         val placeholder2 = buildPreviewBitmap(null, PREVIEW_CARD_2, colors)
         view.findViewById<ImageView>(R.id.main_send_preview_photo_1).setPolaroidBitmap(placeholder1)
         view.findViewById<ImageView>(R.id.main_send_preview_photo_2).setPolaroidBitmap(placeholder2)
+    }
+
+    /**
+     * Purpose: expose Receive from iPhone beside the existing transfer entry points.
+     * Invocation: full-width themed button appended below the file/folder row in this tab.
+     * Visual: ordinary Bada button labelled Receive from iPhone; opens QR/consent/progress screen.
+     * Contract: the Activity owns permissions/session lifecycle; ordinary send flows are unchanged.
+     * Verification: Android build and tab/Activity UI checks; physical App Clip transfer is separate.
+     */
+    private fun installAppClipButton(view: View) {
+        val container = (view as ScrollView).getChildAt(0) as LinearLayout
+        val button =
+            Button(requireContext()).apply {
+                setText(R.string.app_clip_title)
+                setOnClickListener {
+                    startActivity(Intent(requireContext(), AppClipReceiveActivity::class.java))
+                }
+            }
+        container.addView(
+            button,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+        )
     }
 
     override fun onStart() {

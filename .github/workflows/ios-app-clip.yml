@@ -1,0 +1,34 @@
+# Purpose/Invocation: build the native iOS parent and App Clip for this feature's source changes.
+# Contract: unsigned builds and protocol tests need no Apple account; signing/device launch is separate.
+# Verification: runner output/xcresult is authoritative; source checks alone are not an iOS build.
+name: iOS App Clip
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios-app-clip.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios-app-clip.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+      - run: brew install xcodegen
+      - name: Generate native parent and clip
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build App Clip
+        working-directory: ios
+        run: xcodebuild build -project Bada.xcodeproj -scheme BadaClip -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+      - name: Test parent and shared protocol
+        working-directory: ios
+        run: |
+          UDID=$(xcrun simctl list devices available --json | python3 -c 'import sys,json; d=json.load(sys.stdin); print(next(x["udid"] for v in d["devices"].values() for x in v if x["name"].startswith("iPhone")))')
+          xcodebuild test -project Bada.xcodeproj -scheme Bada -destination "platform=iOS Simulator,id=$UDID" -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ios-app-clip-results
+          path: ios/TestResults.xcresult
+          if-no-files-found: warn

@@ -9,6 +9,7 @@ import android.app.KeyguardManager
 import android.nfc.cardemulation.HostApduService
 import android.os.Bundle
 import android.util.Log
+import dev.bluehouse.bada.appclip.AppClipSession
 import dev.bluehouse.bada.namecard.NameCardExchangeService
 import dev.bluehouse.bada.namecard.NameCardPreferences
 
@@ -179,6 +180,10 @@ public class BadaNdefApduService : HostApduService() {
     }
 
     /**
+     * Purpose: snapshot the active App Clip invitation or ordinary pairing link into NDEF + CC.
+     * Invocation: SELECT of the existing Type-4 NDEF application; no second AID owner is added.
+     * Contract: a clip capability is served only unlocked, remains in process memory, and is never logged.
+     * Verification: NDEF tests and Android build; physical iPhone NFC is a separate device gate.
      * Snapshot [NfcLinkHolder.currentUrl] and (re)build the NDEF + CC
      * files for this read session. A non-null URL becomes a URI record; a
      * null/blank URL becomes the empty NDEF message (NLEN = 0) so the tap
@@ -189,13 +194,15 @@ public class BadaNdefApduService : HostApduService() {
         pendingNameCardToken = null
         nameCardServerStarted = false
 
-        val url = NfcLinkHolder.currentUrl
+        val unlocked = getSystemService(KeyguardManager::class.java)?.isDeviceLocked == false
+        val clipUrl = AppClipSession.invocationUrl.takeIf { unlocked }
+        val url = clipUrl ?: NfcLinkHolder.currentUrl
         val message =
             when {
                 // Feature 1 (iPhone/QR-link tap): a pairing link is armed (QR panel open) → serve it.
                 // This ALWAYS wins over Name Card, matching NameDrop's mid-share-vs-at-rest priority.
                 !url.isNullOrBlank() -> {
-                    Log.d(TAG, "SELECT NDEF app AID -> OK; will serve $url")
+                    Log.d(TAG, "SELECT NDEF app AID -> OK; serving active URI (redacted)")
                     NdefTagCodec.buildUriNdefMessage(url)
                 }
                 // Feature 3 (Name Card v2): at rest + enabled + unlocked → serve the Name Card NDEF

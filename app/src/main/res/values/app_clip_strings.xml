@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_clip_title">Receive from iPhone</string>
+    <string name="app_clip_start">Start private connection</string>
+    <string name="app_clip_accept">Accept files</string>
+    <string name="app_clip_decline">Decline</string>
+    <string name="app_clip_stop">Stop</string>
+    <string name="app_clip_retry">Retry failed files</string>
+    <string name="app_clip_qr_description">Scan this invitation with the iPhone Camera</string>
+    <string name="app_clip_permissions_denied">Allow required Wi-Fi or Location, notification and applicable storage permissions to receive files.</string>
+    <string name="app_clip_android_required">Receiving through an App Clip needs Android 8 or newer.</string>
+    <string name="app_clip_start_failed">Open Bada in the foreground and start the connection again.</string>
+    <string name="app_clip_configuration_required">This build needs its iOS App Clip link configured before a private connection can start.</string>
+</resources>

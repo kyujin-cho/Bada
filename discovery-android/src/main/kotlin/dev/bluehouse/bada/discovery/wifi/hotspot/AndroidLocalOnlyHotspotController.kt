@@ -19,6 +19,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import dev.bluehouse.bada.protocol.medium.UpgradePathCredentials
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.net.InetAddress
 import java.net.NetworkInterface
@@ -55,11 +56,20 @@ import kotlin.coroutines.resume
  *   port — the chosen port is surfaced back through the
  *   [HotspotReservation.credentials] so the peer knows where to
  *   connect.
+ * @param requireNewAddress App Clip opt-in: exclude all pre-existing IPv4 addresses and allow ten
+ *   seconds for the newly created AP address to settle. Existing Quick Share callers retain their route.
+ *   Purpose/Invocation: fresh private hotspot for Receive from iPhone; no fixed interface/subnet assumption.
+ *   Contract: never advertise an existing STA address as the new AP; release the reservation on timeout.
+ *   Verification: pure address-selection regression plus Android build; physical AP join remains separate.
+ * @param onHotspotStopped Optional notification after acquisition when the platform/user stops the AP.
+ *   App Clip uses this to invalidate its invitation; reservation.close does not invoke this callback.
  */
 @RequiresApi(Build.VERSION_CODES.O)
 public class AndroidLocalOnlyHotspotController(
     private val context: Context,
     private val port: Int = 0,
+    private val requireNewAddress: Boolean = false,
+    private val onHotspotStopped: () -> Unit = {},
 ) : HotspotController {
     private val mainHandler: Handler = Handler(Looper.getMainLooper())
 
@@ -72,11 +82,21 @@ public class AndroidLocalOnlyHotspotController(
             return null
         }
 
+        val before = if (requireNewAddress) currentIpv4Addresses().toSet() else emptySet()
         val reservation = bringUp(wifi) ?: return null
-        val gatewayIp = resolveGatewayIp() ?: return abortBringUp(reservation, null, "no gateway IP")
-        val serverSocket = bindServerSocket(gatewayIp, reservation) ?: return null
-        val info = readApInfo(reservation) ?: return abortBringUp(reservation, serverSocket, "SSID/passphrase missing")
-        return assembleReservation(info, gatewayIp, serverSocket, reservation)
+        try {
+            val gatewayIp = awaitGatewayIp(before) ?: return abortBringUp(reservation, null, "no gateway IP")
+            val serverSocket = bindServerSocket(gatewayIp, reservation) ?: return null
+            val info =
+                readApInfo(reservation) ?: return abortBringUp(reservation, serverSocket, "SSID/passphrase missing")
+            return assembleReservation(info, gatewayIp, serverSocket, reservation)
+        } catch (
+            @Suppress("TooGenericExceptionCaught") failure: Exception,
+        ) {
+            // Contract: a failed/cancelled address qualification still owns its platform reservation.
+            runCatching { reservation.close() }
+            throw failure
+        }
     }
 
     private suspend fun bringUp(wifi: WifiManager): WifiManager.LocalOnlyHotspotReservation? =
@@ -185,7 +205,11 @@ public class AndroidLocalOnlyHotspotController(
                         // onStarted (rare; usually only happens when the
                         // user disables Wi-Fi mid-bring-up), treat as a
                         // failure to acquire.
-                        if (resumed.compareAndSet(false, true)) cont.resume(null)
+                        if (resumed.compareAndSet(false, true)) {
+                            cont.resume(null)
+                        } else {
+                            onHotspotStopped()
+                        }
                     }
 
                     override fun onFailed(reason: Int) {
@@ -248,8 +272,18 @@ public class AndroidLocalOnlyHotspotController(
      * `192.168.0.0/16` range that the AP framework reserves, falling
      * back to the first non-loopback IPv4 if no match is found.
      */
-    @Suppress("LoopWithTooManyJumpStatements") // The two `continue`s reject distinct, non-overlapping cases.
-    private fun resolveGatewayIp(): InetAddress? {
+    private suspend fun awaitGatewayIp(before: Set<InetAddress>): InetAddress? {
+        val deadline = System.nanoTime() + GATEWAY_SETTLE_NANOS
+        var candidate = selectGateway(currentIpv4Addresses(), before)
+        while (requireNewAddress && candidate == null && System.nanoTime() < deadline) {
+            delay(GATEWAY_RECHECK_MILLIS)
+            candidate = selectGateway(currentIpv4Addresses(), before)
+        }
+        return candidate
+    }
+
+    @Suppress("LoopWithTooManyJumpStatements") // The two inner-loop guards reject distinct address classes.
+    private fun currentIpv4Addresses(): List<InetAddress> {
         val candidates = mutableListOf<InetAddress>()
         for (iface in NetworkInterface.getNetworkInterfaces()) {
             if (iface.isLoopback || !iface.isUp) continue
@@ -259,11 +293,7 @@ public class AndroidLocalOnlyHotspotController(
                 candidates += addr
             }
         }
-        // Prefer the AP framework's documented 192.168.x/y subnet.
-        return candidates.firstOrNull { addr ->
-            val bytes = addr.address
-            bytes[0] == 192.toByte() && bytes[1] == 168.toByte()
-        } ?: candidates.firstOrNull()
+        return candidates
     }
 
     @Suppress("ReturnCount") // One early return per granted-permission shortcut.
@@ -292,7 +322,22 @@ public class AndroidLocalOnlyHotspotController(
         val frequencyMhz: Int?,
     )
 
-    private companion object {
-        const val TAG = "BadaWifiHotspot"
+    internal companion object {
+        private const val TAG = "BadaWifiHotspot"
+
+        // A full ten-second minimum window lets asynchronous AP address assignment settle.
+        private const val GATEWAY_SETTLE_NANOS = 10_000_000_000L
+        private const val GATEWAY_RECHECK_MILLIS = 100L
+
+        internal fun selectGateway(
+            candidates: List<InetAddress>,
+            before: Set<InetAddress>,
+        ): InetAddress? {
+            val eligible = candidates.filterNot { it in before }
+            return eligible.firstOrNull { addr ->
+                val bytes = addr.address
+                bytes[0] == 192.toByte() && bytes[1] == 168.toByte()
+            } ?: eligible.firstOrNull()
+        }
     }
 }
