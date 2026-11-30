@@ -172,3 +172,15 @@ and protocol reading guide.
 - Protocol spec: <https://github.com/grishka/NearDrop/blob/master/PROTOCOL.md>
 - NearDrop source: <https://github.com/grishka/NearDrop>
 - Google's UKEY2 handshake spec: <https://github.com/google/ukey2>
+
+## License
+
+Bada is free software: you can redistribute it and/or modify it under the
+terms of the [GNU General Public License](LICENSE), version 3 or (at your
+option) any later version (`GPL-3.0-or-later`). It comes with no warranty;
+see the license for details.
+
+Some files come from other projects and keep their original license: the
+Google protocol buffer definitions under `core-protocol/src/main/proto/` and
+the Gradle wrapper scripts are under the Apache License 2.0, as stated in
+their headers.
