@@ -1,0 +1,1 @@
+Quick Share-compatible file sharing for Android, without Google Play Services

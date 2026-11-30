@@ -1,0 +1,2 @@
+- Material 3 Expressive theme: switch themes in Settings > Theme, with optional wallpaper colors on Android 12+.
+- Files received from NearDrop on a Mac or from a Chromebook now keep their original names.
