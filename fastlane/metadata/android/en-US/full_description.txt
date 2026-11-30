@@ -24,9 +24,8 @@ Bada is still an early project. Guest Wi-Fi, client isolation or multicast filte
 • Notifications: show the foreground receiver, incoming transfer prompts and progress.
 • Location on Android 11 and lower only: required by Android for BLE scanning and some Wi-Fi APIs. Bada does not use your physical location.
 • Battery optimization exemption (optional): keeps the receiver alive on devices that aggressively stop background services.
-• Install unknown apps (optional): used only by the in-app self-update, and the system still asks for confirmation.
 
-Bada also checks GitHub releases for new versions every 6 hours; this can be turned off in Settings.
+Updates come through F-Droid. Bada can also check GitHub for new releases, but that check is off by default in this build and runs only if you turn it on in Settings.
 
 Requires Android 7.0 or newer.
 
