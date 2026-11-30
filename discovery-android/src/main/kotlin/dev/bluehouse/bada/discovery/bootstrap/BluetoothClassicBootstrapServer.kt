@@ -1,7 +1,7 @@
 /*
  * Copyright 2026 Bada contributors.
  *
- * Licensed under the Apache License, Version 2.0.
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 @file:android.annotation.SuppressLint("MissingPermission")
 
