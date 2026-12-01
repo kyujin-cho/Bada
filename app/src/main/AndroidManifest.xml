@@ -271,17 +271,6 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Bada">
 
-        <!--
-            Pre-fetch the Google Sans Flex downloadable font during
-            install / first launch so the very first frame using the
-            theme's `fontFamily` renders against the brand face rather
-            than the system fallback while the binary is still being
-            delivered from Google Play Services.
-        -->
-        <meta-data
-            android:name="preloaded_fonts"
-            android:resource="@array/preloaded_fonts" />
-
         <activity
             android:name=".MainActivity"
             android:exported="true"

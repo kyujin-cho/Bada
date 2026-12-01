@@ -28,8 +28,10 @@
           Buttons stay fully round against the squarer cards for tension.
         * Icons: Material Symbols Rounded for the navigation and overflow
           icons; the selected Settings tab uses the filled symbol.
-        * Type: the 30-style M3 scale re-pointed at Google Sans Flex, which
-          the shape guidance pairs with the M3 shapes. Emphasized styles are
+        * Type: the 30-style M3 scale re-pointed at the brand face
+          (@font/brand_sans: Google Sans Flex in the github flavor, Roboto
+          Flex in the fdroid flavor), which the shape guidance pairs with
+          the M3 shapes. Emphasized styles are
           kept for headlines and the primary actions.
         * Motion: MDC-Android ships the spring tokens but does not wire them
           into components, so ExpressiveMotion applies them to Bada's own
@@ -100,8 +102,8 @@
         <item name="android:statusBarColor" tools:targetApi="l">?attr/colorSurface</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">@bool/window_light_status_bar</item>
 
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="textAppearanceDisplayLarge">@style/TextAppearance.Bada.Expressive.DisplayLarge</item>
         <item name="textAppearanceDisplayLargeEmphasized">@style/TextAppearance.Bada.Expressive.DisplayLarge.Emphasized</item>
         <item name="textAppearanceDisplayMedium">@style/TextAppearance.Bada.Expressive.DisplayMedium</item>
@@ -417,144 +419,144 @@
     <style name="TextAppearance.Bada.Expressive.ToolbarTitle" parent="TextAppearance.Bada.Expressive.HeadlineMedium.Emphasized" />
 
     <!--
-      M3 type scale (baseline + emphasized) on Google Sans Flex. The M3
+      M3 type scale (baseline + emphasized) on the brand face. The M3
       styles name the platform sans-serif family; without these wrappers
       every MaterialButton label, nav label, and dialog would fall back to
       Roboto. Medium-weight roles keep their 500 weight on API 28+.
     -->
     <style name="TextAppearance.Bada.Expressive.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.DisplayLarge.Emphasized" parent="TextAppearance.Material3.DisplayLarge.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.DisplayMedium.Emphasized" parent="TextAppearance.Material3.DisplayMedium.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.DisplaySmall.Emphasized" parent="TextAppearance.Material3.DisplaySmall.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.HeadlineLarge.Emphasized" parent="TextAppearance.Material3.HeadlineLarge.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.HeadlineMedium.Emphasized" parent="TextAppearance.Material3.HeadlineMedium.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.HeadlineSmall.Emphasized" parent="TextAppearance.Material3.HeadlineSmall.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.TitleLarge.Emphasized" parent="TextAppearance.Material3.TitleLarge.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.TitleMedium.Emphasized" parent="TextAppearance.Material3.TitleMedium.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.TitleSmall.Emphasized" parent="TextAppearance.Material3.TitleSmall.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.BodyLarge.Emphasized" parent="TextAppearance.Material3.BodyLarge.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.BodyMedium.Emphasized" parent="TextAppearance.Material3.BodyMedium.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.BodySmall" parent="TextAppearance.Material3.BodySmall">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.BodySmall.Emphasized" parent="TextAppearance.Material3.BodySmall.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.LabelLarge.Emphasized" parent="TextAppearance.Material3.LabelLarge.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.LabelMedium.Emphasized" parent="TextAppearance.Material3.LabelMedium.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
         <item name="android:textFontWeight" tools:targetApi="p">500</item>
     </style>
     <style name="TextAppearance.Bada.Expressive.LabelSmall.Emphasized" parent="TextAppearance.Material3.LabelSmall.Emphasized">
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
     </style>
 </resources>
