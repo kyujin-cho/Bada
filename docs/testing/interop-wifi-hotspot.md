@@ -46,7 +46,7 @@ not a manual one.
 
 ### Test artifacts
 
-- [ ] An installable debug APK on both devices — `./gradlew :app:assembleDebug`.
+- [ ] An installable debug APK on both devices — `./gradlew :app:assembleGithubDebug`.
 - [ ] `adb logcat -s LibreDropWifiHotspot LibreDropOutbound LibreDropSend LibreDropDiscovery`
       running on both devices in separate terminals.
 

@@ -13,8 +13,15 @@ Phase 1 (Wi-Fi LAN parity with NearDrop) is complete; Phase 2 will add BLE auto-
 ## Common commands
 
 ```bash
-# Build the debug APK.
-./gradlew :app:assembleDebug
+# Build the debug APK of each distribution flavor (github = GitHub Releases build,
+# fdroid = F-Droid build). There is no flavorless :app:assembleDebug any more.
+./gradlew :app:assembleGithubDebug :app:assembleFdroidDebug
+
+# Run :app's JVM unit tests for each flavor.
+./gradlew :app:testGithubDebugUnitTest :app:testFdroidDebugUnitTest
+
+# Build the release APK published on GitHub Releases (what release.yml runs).
+./gradlew :app:assembleGithubRelease
 
 # Run the JVM-only protocol tests (no emulator).
 ./gradlew :core-protocol:test
@@ -36,7 +43,11 @@ Phase 1 (Wi-Fi LAN parity with NearDrop) is complete; Phase 2 will add BLE auto-
 ./gradlew ktlintFormat
 ```
 
-CI (`.github/workflows/ci.yml`) runs `staticAnalysis`, `:core-protocol:test`, `:app:testDebugUnitTest`, and `:app:assembleDebug` on JDK 17.
+CI (`.github/workflows/ci.yml`) runs `staticAnalysis`, `:core-protocol:test`, `:app:testGithubDebugUnitTest` + `:app:testFdroidDebugUnitTest`, and `:app:assembleGithubDebug` + `:app:assembleFdroidDebug` on JDK 17. `.github/workflows/release.yml` builds only `:app:assembleGithubRelease` and uploads the single APK from `app/build/outputs/apk/github/release/`.
+
+### Distribution flavors
+
+`:app` (only `:app`; library modules and `:radio-helper` have no flavors) has a `distribution` flavor dimension with two flavors: `github`, the APK published on GitHub Releases (the default flavor, unchanged behavior), and `fdroid`, the build F-Droid compiles from source (epic #331). Both keep the applicationId `dev.bluehouse.bada` (plus the debug `.debug` suffix). Per-flavor behavior is driven by `BuildConfig` flags declared in `productFlavors`: `DISTRIBUTION` (`"github"` / `"fdroid"`), `AUTO_UPDATE_CHECK_DEFAULT`, and `IN_APP_UPDATE_INSTALL_ENABLED`; shared code reads the flag rather than comparing `DISTRIBUTION`. Flavor-only code, resources, and manifest entries go in `app/src/github/` or `app/src/fdroid/`; flavor-only JVM tests go in `app/src/testGithub/` or `app/src/testFdroid/`. The github release APK keeps the `<applicationId>-<versionName>.apk` filename that `UpdateApkAssets` and release.yml depend on; the fdroid release APK adds a `-fdroid` suffix.
 
 ### On-device debugging
 

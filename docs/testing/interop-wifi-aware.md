@@ -72,9 +72,9 @@ the registry into `OutboundConnection` / `InboundConnection`.
    — that is the whole point of Wi-Fi Aware.
 3. Install the LibreDrop debug APK on both:
    ```bash
-   ./gradlew :app:assembleDebug
-   adb -s <A-serial> install -r app/build/outputs/apk/debug/app-debug.apk
-   adb -s <B-serial> install -r app/build/outputs/apk/debug/app-debug.apk
+   ./gradlew :app:assembleGithubDebug
+   adb -s <A-serial> install -r app/build/outputs/apk/github/debug/app-github-debug.apk
+   adb -s <B-serial> install -r app/build/outputs/apk/github/debug/app-github-debug.apk
    ```
 4. Grant `NEARBY_WIFI_DEVICES` on both (API 33+) — onboarding prompts
    for it.

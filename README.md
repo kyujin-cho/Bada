@@ -48,8 +48,8 @@ End users can install the signed release APK from the
 Contributors and developers can build and sideload the debug APK:
 
 ```bash
-./gradlew :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleGithubDebug
+adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk
 ```
 
 Requirements:
@@ -59,6 +59,12 @@ Requirements:
 
 The debug package id is `dev.bluehouse.bada.debug`; release builds use
 `dev.bluehouse.bada`.
+
+`:app` has two distribution flavors that share the same package id: `github`
+(the APK published on GitHub Releases, and the one the commands above build)
+and `fdroid` (the build F-Droid compiles from source). Use
+`./gradlew :app:assembleFdroidDebug` for the F-Droid flavor; its debug APK is
+`app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk`.
 
 ## Use It
 
@@ -156,7 +162,8 @@ toggle in Settings.
 ## Build And Test
 
 ```bash
-./gradlew :app:assembleDebug
+./gradlew :app:assembleGithubDebug :app:assembleFdroidDebug
+./gradlew :app:testGithubDebugUnitTest :app:testFdroidDebugUnitTest
 ./gradlew :core-protocol:test
 ./gradlew staticAnalysis
 ./gradlew check

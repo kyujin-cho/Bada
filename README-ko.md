@@ -36,8 +36,8 @@ Google의 Android 도움말 페이지에서 [다른 출처의 앱 다운로드](
 컨트리뷰터 및 개발자는 다음 명령어를 사용하여 디버그 APK를 빌드하고 단말기에 사이드로드할 수 있습니다.
 
 ```bash
-./gradlew :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleGithubDebug
+adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk
 ```
 
 필요 조건:
@@ -46,6 +46,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - 상호 운용성을 위해 Wi-Fi 및 Bluetooth를 활성화해야 합니다.
 
 디버그 패키지 ID는 `dev.bluehouse.bada.debug`이며, 릴리스 빌드에서는 `dev.bluehouse.bada`를 사용합니다.
+
+`:app`에는 같은 패키지 ID를 쓰는 두 가지 배포 flavor가 있습니다. `github`는 GitHub Releases에 게시되는 APK이며 위 명령어가 빌드하는 flavor이고, `fdroid`는 F-Droid가 소스에서 직접 빌드하는 flavor입니다.
+F-Droid flavor는 `./gradlew :app:assembleFdroidDebug`로 빌드하며, 디버그 APK는 `app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk`에 생성됩니다.
 
 ## 사용 방법
 
@@ -114,7 +117,8 @@ Bada는 수신, 검색 및 전송과 관련된 권한만 요청합니다.
 ## 빌드 및 테스트
 
 ```bash
-./gradlew :app:assembleDebug
+./gradlew :app:assembleGithubDebug :app:assembleFdroidDebug
+./gradlew :app:testGithubDebugUnitTest :app:testFdroidDebugUnitTest
 ./gradlew :core-protocol:test
 ./gradlew staticAnalysis
 ./gradlew check

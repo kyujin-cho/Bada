@@ -56,7 +56,7 @@ the matrix below deliberately exercise the BLE-pulse-only state.
 ### Devices under test (DUTs)
 
 - [ ] **LibreDrop sender:** Android device running the LibreDrop debug APK from
-      `./gradlew :app:assembleDebug`. `minSdk = 24`, but Phase 2 BLE
+      `./gradlew :app:assembleGithubDebug`. `minSdk = 24`, but Phase 2 BLE
       advertise requires API 26+ in practice (older platforms lack
       `BluetoothLeAdvertiser`); for this runbook prefer Android 12+.
 - [ ] **Stock Pixel peer:** A Pixel device with **clean GMS**, on a
@@ -151,7 +151,7 @@ without a Wi-Fi LAN path are not in scope to fix.
 1. Install / reinstall the debug APK on the LibreDrop sender and grant all
    permissions:
    ```bash
-   ./gradlew :app:installDebug
+   ./gradlew :app:installGithubDebug
    adb shell pm grant dev.bluehouse.bada.debug \
        android.permission.BLUETOOTH_ADVERTISE 2>/dev/null
    adb shell pm grant dev.bluehouse.bada.debug \

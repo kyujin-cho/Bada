@@ -12,8 +12,8 @@ one Samsung device.
 - Build and install the debug APK:
 
 ```bash
-./gradlew :app:assembleDebug
-adb -s <device> install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleGithubDebug
+adb -s <device> install -r app/build/outputs/apk/github/debug/app-github-debug.apk
 ```
 
 - Use a device pair that can exercise LibreDrop normally:

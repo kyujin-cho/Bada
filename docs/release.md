@@ -5,12 +5,17 @@ The workflow is separate from normal CI and runs when:
 
 - a tag matching `v*` is pushed, such as `v1.2.3`
 
-The workflow builds `:app:assembleRelease`, signs the APK with a keystore
+The workflow builds `:app:assembleGithubRelease` (only the `github`
+distribution flavor; the `fdroid` flavor is built by F-Droid itself), signs the APK with a keystore
 supplied through GitHub Actions secrets, uploads the signed APK as a workflow
 artifact, and attaches it to a matching GitHub Release when one exists for the
 tag. Release APK filenames come from the Gradle release variant and follow
 `<applicationId>-<versionName>.apk`, for example
-`dev.bluehouse.bada-0.1.0-alpha01.apk`. The decoded keystore lives in
+`dev.bluehouse.bada-0.1.0-alpha01.apk`, under
+`app/build/outputs/apk/github/release/`. The release must carry exactly one APK
+because the in-app updater (`UpdateApkAssets`) picks the single `.apk` asset.
+A local `fdroid` release build is named `<applicationId>-<versionName>-fdroid.apk`
+and lives under `app/build/outputs/apk/fdroid/release/`. The decoded keystore lives in
 `$RUNNER_TEMP/release.keystore` for the Gradle step only and is removed before
 artifact upload.
 
@@ -77,7 +82,7 @@ For local release signing, pass the same values as Gradle properties or
 environment variables:
 
 ```bash
-./gradlew :app:assembleRelease \
+./gradlew :app:assembleGithubRelease \
   -PKEYSTORE_FILE=/absolute/path/to/release.keystore \
   -PKEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" \
   -PKEY_ALIAS="$KEY_ALIAS" \

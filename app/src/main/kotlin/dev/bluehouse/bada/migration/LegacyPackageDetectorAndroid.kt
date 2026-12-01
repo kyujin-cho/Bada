@@ -13,7 +13,7 @@ import android.content.pm.PackageManager
  *
  * Lives in its own file — separate from the pure-data layer in
  * [LegacyPackageDetector] — so JVM unit tests in
- * `:app:testDebugUnitTest` never have to load this object. The host
+ * `:app:testGithubDebugUnitTest` never have to load this object. The host
  * JVM cannot verify the class because the stub `android.jar` ships
  * `android.content.pm.PackageManager$NameNotFoundException` with no
  * Code attribute on its `<init>` chain, and the Kotlin compiler emits

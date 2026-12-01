@@ -62,9 +62,9 @@ transport-specific runbooks:
 1. Install the debug APK on both devices:
 
 ```bash
-./gradlew :app:assembleDebug
-adb -s <device-a> install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s <device-b> install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleGithubDebug
+adb -s <device-a> install -r app/build/outputs/apk/github/debug/app-github-debug.apk
+adb -s <device-b> install -r app/build/outputs/apk/github/debug/app-github-debug.apk
 ```
 
 2. Grant the runtime permissions each medium needs on both devices.
