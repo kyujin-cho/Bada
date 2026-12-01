@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Google Sans Flex via Google Play Services Downloadable Fonts.
+    Brand face (`@font/brand_sans`) for the github flavor: Google Sans
+    Flex via Google Play Services Downloadable Fonts. The fdroid flavor
+    defines the same resource over bundled, OFL-licensed Roboto Flex
+    files instead (src/fdroid/res/font/brand_sans.xml), so its build
+    never references the GMS font provider.
 
     The provider delivers the variable font binary cached at the
     platform level so the app does not have to ship a TTF. Glyph

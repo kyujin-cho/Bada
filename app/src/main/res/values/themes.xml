@@ -32,11 +32,14 @@
         <item name="colorOnPrimary">@color/brand_on_primary</item>
 
         <!--
-            App-wide brand face. Google Sans Flex is delivered via
-            Downloadable Fonts (see `res/font/google_sans_flex.xml`);
-            its glyph coverage is Latin + extended Latin only, and
-            the platform's standard glyph-fallback chain takes over
-            for Hangul / CJK so Korean strings keep rendering with
+            App-wide brand face, `@font/brand_sans`, defined per
+            distribution flavor: the github flavor fetches Google Sans
+            Flex through Downloadable Fonts
+            (`src/github/res/font/brand_sans.xml`), the fdroid flavor
+            bundles Roboto Flex static instances under the SIL OFL
+            (`src/fdroid/res/font/brand_sans.xml`). Neither covers
+            Hangul / CJK: the platform's standard glyph-fallback chain
+            takes over there, so Korean strings keep rendering with
             the system Korean font without us having to maintain a
             per-locale theme override.
 
@@ -46,8 +49,8 @@
             (Toolbar title, AlertDialog title/message, system text
             views) read the latter.
         -->
-        <item name="fontFamily">@font/google_sans_flex</item>
-        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/brand_sans</item>
+        <item name="android:fontFamily">@font/brand_sans</item>
 
         <!--
           Page and floating surfaces come from our own tokens rather than

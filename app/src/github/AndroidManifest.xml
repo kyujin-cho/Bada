@@ -60,6 +60,19 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
 
+        <!--
+            Pre-fetch the Google Sans Flex downloadable font
+            (src/github/res/font/brand_sans.xml) during install / first
+            launch so the very first frame using the theme's `fontFamily`
+            renders against the brand face rather than the system
+            fallback while the binary is still being delivered from Google
+            Play Services. github flavor only: the fdroid flavor bundles
+            its font and must not reference the GMS font provider (#336).
+        -->
+        <meta-data
+            android:name="preloaded_fonts"
+            android:resource="@array/preloaded_fonts" />
+
     </application>
 
 </manifest>

@@ -194,4 +194,11 @@ see the license for details.
 Some files come from other projects and keep their original license: the
 Google protocol buffer definitions under `core-protocol/src/main/proto/` and
 the Gradle wrapper scripts are under the Apache License 2.0, as stated in
-their headers.
+their headers. The F-Droid build bundles the Roboto Flex font
+(`app/src/fdroid/res/font/`, static instances of the
+[googlefonts/roboto-flex](https://github.com/googlefonts/roboto-flex) 3.200
+release made by `scripts/generate-roboto-flex-statics.sh`), which is under the
+SIL Open Font License 1.1; see
+[`licenses/RobotoFlex-OFL.txt`](licenses/RobotoFlex-OFL.txt). The GitHub build
+does not ship a font file: it loads Google Sans Flex from Google Play
+Services at run time.
