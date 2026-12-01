@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 Bada contributors.
+
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!--
+  fdroid flavor overlay (#337): the share-sheet label says "Bada" instead of
+  the Google "Quick Share" trademark. Overrides only send_activity_label.
+-->
+<resources>
+    <string name="send_activity_label">Bada で送信</string>
+</resources>
