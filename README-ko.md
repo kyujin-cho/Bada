@@ -48,7 +48,7 @@ adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk
 디버그 패키지 ID는 `dev.bluehouse.bada.debug`이며, 릴리스 빌드에서는 `dev.bluehouse.bada`를 사용합니다.
 
 `:app`에는 같은 패키지 ID를 쓰는 두 가지 배포 flavor가 있습니다. `github`는 GitHub Releases에 게시되는 APK이며 위 명령어가 빌드하는 flavor이고, `fdroid`는 F-Droid가 소스에서 직접 빌드하는 flavor입니다.
-F-Droid flavor는 `./gradlew :app:assembleFdroidDebug`로 빌드하며, 디버그 APK는 `app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk`에 생성됩니다.
+F-Droid flavor는 `./gradlew :app:assembleFdroidDebug`로 빌드하며, 디버그 APK는 `app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk`에 생성됩니다. F-Droid 빌드는 F-Droid를 통해 업데이트를 받으므로 APK를 직접 내려받거나 설치하지 않고 `REQUEST_INSTALL_PACKAGES`도 요청하지 않으며, 설정에서 **자동 업데이트 확인**을 켜기 전까지는 GitHub 업데이트 확인도 하지 않습니다.
 
 ## 사용 방법
 

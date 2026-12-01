@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  fdroid flavor only (#335). The F-Droid build never downloads or installs an
+  APK: F-Droid delivers updates, and the background GitHub check is opt-in.
+  update_notification_text and settings_auto_update_subtitle override the
+  src/main copies for this flavor; keep all five locales in step.
+-->
+<resources>
+    <string name="update_notification_action_fdroid">Open F-Droid</string>
+    <string name="update_notification_text">Version %1$s is available. Updates come through F-Droid.</string>
+    <string name="settings_auto_update_subtitle">Off by default in this build: updates come through F-Droid. When on, Bada checks GitHub every 6 hours for a newer release and shows a notification when one is available.</string>
+</resources>

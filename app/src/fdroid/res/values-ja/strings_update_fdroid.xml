@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_notification_action_fdroid">F-Droid を開く</string>
+    <string name="update_notification_text">バージョン %1$s が公開されました。アップデートは F-Droid から配信されます。</string>
+    <string name="settings_auto_update_subtitle">このビルドでは初期状態でオフです。アップデートは F-Droid から配信されます。オンにすると、6 時間ごとに GitHub で新しい Bada リリースを確認し、新しいバージョンがあれば通知します。</string>
+</resources>

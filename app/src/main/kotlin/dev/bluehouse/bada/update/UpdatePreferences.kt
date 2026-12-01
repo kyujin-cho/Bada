@@ -7,6 +7,7 @@ package dev.bluehouse.bada.update
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.bluehouse.bada.BuildConfig
 
 /**
  * Persists the last successful "latest release" snapshot from GitHub
@@ -20,10 +21,13 @@ import android.content.SharedPreferences
  *  - the version we LAST posted an "update available" notification for, so
  *    the periodic background [UpdateCheckWorker] does not re-notify for the
  *    same release every run (only when a strictly newer one appears);
- *  - whether the automatic background check is enabled (default `true`).
+ *  - whether the automatic background check is enabled. The default comes
+ *    from `BuildConfig.AUTO_UPDATE_CHECK_DEFAULT`: `true` in the `github`
+ *    flavor, `false` in `fdroid`, where the GitHub check is opt-in (#335).
  */
 internal class UpdatePreferences(
     private val prefs: SharedPreferences,
+    private val autoCheckDefault: Boolean = BuildConfig.AUTO_UPDATE_CHECK_DEFAULT,
 ) {
     fun latestKnownVersion(): String? = prefs.getString(KEY_LATEST_VERSION, null)
 
@@ -53,12 +57,26 @@ internal class UpdatePreferences(
 
     /**
      * Whether the automatic background GitHub update check runs. Defaults to
-     * `true`; the Settings tab's "Automatic update check" toggle flips
-     * [setAutoCheckEnabled], which cancels/re-enqueues the periodic worker
-     * (via `BadaApplication.applyAutoUpdateCheckPolicy`) — the worker's own
-     * check of this flag is only a fallback.
+     * `BuildConfig.AUTO_UPDATE_CHECK_DEFAULT` until the user chooses; an
+     * explicitly stored choice always wins. The Settings tab's "Automatic
+     * update check" toggle flips [setAutoCheckEnabled], which
+     * cancels/re-enqueues the periodic worker (via
+     * `BadaApplication.applyAutoUpdateCheckPolicy`) — the worker's own check
+     * of this flag is only a fallback.
      */
-    fun autoCheckEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_CHECK_ENABLED, true)
+    fun autoCheckEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_CHECK_ENABLED, autoCheckDefault)
+
+    /**
+     * Whether `MainActivity` may query GitHub on launch to refresh the
+     * toolbar's red-dot badge.
+     *
+     * Where automatic checks default to on (`github`), the launch probe runs
+     * unconditionally, as it always has. Where they are opt-in (`fdroid`), it
+     * is one more automatic check and follows [autoCheckEnabled], so a fresh
+     * install sends nothing to GitHub until the user enables the toggle or
+     * opens "Check for updates" (#335).
+     */
+    fun launchCheckEnabled(): Boolean = autoCheckDefault || autoCheckEnabled()
 
     fun setAutoCheckEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_AUTO_CHECK_ENABLED, enabled).apply()

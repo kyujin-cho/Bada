@@ -51,6 +51,7 @@ import dev.bluehouse.bada.ui.theme.AppThemes
 import dev.bluehouse.bada.ui.theme.ExpressiveMotion
 import dev.bluehouse.bada.update.CenteredImageSpan
 import dev.bluehouse.bada.update.CheckForUpdatesActivity
+import dev.bluehouse.bada.update.UpdatePreferences
 import dev.bluehouse.bada.update.UpdateRepository
 import dev.bluehouse.bada.update.UpdateState
 import kotlinx.coroutines.launch
@@ -197,8 +198,12 @@ class MainActivity : AppCompatActivity() {
         // the very first frame even when the device is offline; then
         // kick a one-shot background refresh against GitHub so the dot
         // also reflects any release published since the last cold start.
+        // The fdroid flavor skips the refresh unless the user opted in to
+        // automatic checks (#335); github always runs it.
         UpdateRepository.seedFromCache(this)
-        lifecycleScope.launch { UpdateRepository.refresh(this@MainActivity) }
+        if (UpdatePreferences.from(this).launchCheckEnabled()) {
+            lifecycleScope.launch { UpdateRepository.refresh(this@MainActivity) }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 UpdateRepository.state.collect { applyUpdateBadge(it) }
