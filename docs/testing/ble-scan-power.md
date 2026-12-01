@@ -73,7 +73,7 @@ Start the foreground receiver service (the share-intent flow from #24
 also brings the service up; or wire a "stay open" entry in MainActivity):
 
 ```bash
-./gradlew :app:installDebug
+./gradlew :app:installGithubDebug
 adb shell am start -n dev.bluehouse.bada.debug/dev.bluehouse.bada.MainActivity
 # Trigger any flow that calls ReceiverForegroundService.start() —
 # in the current build the share-intent path will do.

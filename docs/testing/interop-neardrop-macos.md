@@ -41,7 +41,7 @@ moving on — once the network state changes, wire traces are gone.
 
 ### Android phone (this app)
 
-- [ ] Debug build of `:app` installed: `./gradlew :app:installDebug`.
+- [ ] Debug build of `:app` installed: `./gradlew :app:installGithubDebug`.
 - [ ] Android 7.0 (API 24) or newer. The app's `minSdk` is 24 (see
       [`README.md`](../../README.md#toolchain)), but for this checklist
       use API 29+ so MediaStore Downloads writes behave consistently.

@@ -53,20 +53,23 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           chmod 600 "$RUNNER_TEMP/release.keystore"
 
+      # Only the `github` distribution flavor is published to GitHub Releases;
+      # the `fdroid` flavor is built by F-Droid from source. UpdateApkAssets
+      # relies on the release carrying exactly one APK.
       - name: Build signed release APK
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --refresh-dependencies --stacktrace
+        run: ./gradlew :app:assembleGithubRelease --refresh-dependencies --stacktrace
 
       - name: Resolve signed APK path
         id: release_apk
         shell: bash
         run: |
           shopt -s nullglob
-          apks=(app/build/outputs/apk/release/*.apk)
+          apks=(app/build/outputs/apk/github/release/*.apk)
           if [ "${#apks[@]}" -ne 1 ]; then
             printf 'Expected exactly one release APK, found %s\n' "${#apks[@]}" >&2
             printf 'Matches: %s\n' "${apks[*]:-<none>}" >&2

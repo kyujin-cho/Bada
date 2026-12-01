@@ -55,7 +55,7 @@ both sides.
 ### Devices under test (DUTs)
 
 - [ ] **LibreDrop receiver:** Android device running the LibreDrop debug APK from
-      `./gradlew :app:assembleDebug`. Bluetooth toggled **on**.
+      `./gradlew :app:assembleGithubDebug`. Bluetooth toggled **on**.
 - [ ] **LibreDrop sender:** Second Android device on the same build. Bluetooth
       toggled **on**. The two devices do **not** need to be paired —
       the provider uses the *insecure* RFCOMM variants, which connect

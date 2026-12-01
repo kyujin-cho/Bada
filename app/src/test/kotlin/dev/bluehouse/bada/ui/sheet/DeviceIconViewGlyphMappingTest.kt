@@ -17,7 +17,7 @@ import org.junit.Test
  * contract (distinct icons for distinct types, shared fallback for the
  * rest); the exact drawable-resource wiring is guarded by
  * [DeviceIconViewSourceTest] and by resource compilation in
- * `:app:assembleDebug`.
+ * `:app:assembleGithubDebug`.
  */
 class DeviceIconViewGlyphMappingTest {
     @Test

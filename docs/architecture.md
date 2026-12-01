@@ -109,7 +109,7 @@ Static analysis is wired up out of the box via
 
 ```bash
 # Build a debug APK (acceptance criterion for issue #5).
-./gradlew :app:assembleDebug
+./gradlew :app:assembleGithubDebug
 
 # Run :core-protocol tests on plain JVM — no emulator required.
 ./gradlew :core-protocol:test

@@ -52,7 +52,7 @@ end-to-end transfers.
   `adb devices -l` to confirm and address them with `adb -s <serial>`.
 * App build: install the same debug APK on both devices.
   ```
-  ./gradlew :app:installDebug
+  ./gradlew :app:installGithubDebug
   ```
 * Ensure the Wi-Fi Direct grant dialog has been accepted at least once
   per device. Some OEM skins (Samsung, vivo) hide the toggle inside

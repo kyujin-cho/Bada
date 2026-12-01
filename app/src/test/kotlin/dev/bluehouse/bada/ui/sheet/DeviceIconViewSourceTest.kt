@@ -42,7 +42,7 @@ class DeviceIconViewSourceTest {
     fun `the device-type mapping wires the three drawable resources`() {
         // The app unit-test classpath does not carry the module's own R
         // class, so the exact resId wiring is guarded here at the source
-        // level (#277); resource compilation in :app:assembleDebug turns
+        // level (#277); resource compilation in :app:assembleGithubDebug turns
         // a bad resource reference into a build failure.
         val mapping =
             source.substringAfter("iconResIdFor(deviceType: DeviceType): Int =").substringBefore("}")

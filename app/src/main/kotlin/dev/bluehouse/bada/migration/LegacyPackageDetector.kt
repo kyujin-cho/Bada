@@ -31,7 +31,7 @@ package dev.bluehouse.bada.migration
  *   1. **Data layer** — [findLegacy] takes a snapshot of installed
  *      package names (a `Set<String>`) and returns the first legacy
  *      identifier present, or `null`. Pure JVM, exercised in
- *      `:app:testDebugUnitTest` without Robolectric. **Lives in this
+ *      `:app:testGithubDebugUnitTest` without Robolectric. **Lives in this
  *      file and does not import any `android.*` types** so the JVM
  *      verifier can load the class on a host JVM without resolving
  *      stub `android.jar` exceptions whose stripped Code attributes

@@ -83,6 +83,40 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Distribution channel split (#331 / #332). `github` is the build published
+    // to GitHub Releases (today's behavior, and the flavor CI and release.yml
+    // build); `fdroid` is the build F-Droid compiles from source. Neither
+    // flavor adds an applicationIdSuffix: both are `dev.bluehouse.bada`, with
+    // the debug build type's `.debug` suffix on top. Flavor-specific code and
+    // resources go in `src/github/` and `src/fdroid/` (kotlin/, res/,
+    // AndroidManifest.xml); flavor-specific JVM tests go in `src/testGithub/`
+    // and `src/testFdroid/`.
+    //
+    // The BuildConfig flags below are the seams the per-flavor behavior hangs
+    // off. Read the flag; never compare DISTRIBUTION strings at call sites.
+    //  - DISTRIBUTION: "github" / "fdroid", for diagnostics (bug reports, About).
+    //  - AUTO_UPDATE_CHECK_DEFAULT: default of the background GitHub update
+    //    check toggle when the user has not chosen explicitly (#335).
+    //  - IN_APP_UPDATE_INSTALL_ENABLED: whether the app may download and
+    //    install an update APK itself (#335).
+    // Both flavors carry today's values until the follow-up issues flip them.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            isDefault = true
+            buildConfigField("String", "DISTRIBUTION", "\"github\"")
+            buildConfigField("boolean", "AUTO_UPDATE_CHECK_DEFAULT", "true")
+            buildConfigField("boolean", "IN_APP_UPDATE_INSTALL_ENABLED", "true")
+        }
+        create("fdroid") {
+            dimension = "distribution"
+            buildConfigField("String", "DISTRIBUTION", "\"fdroid\"")
+            buildConfigField("boolean", "AUTO_UPDATE_CHECK_DEFAULT", "true")
+            buildConfigField("boolean", "IN_APP_UPDATE_INSTALL_ENABLED", "true")
+        }
+    }
+
     signingConfigs {
         if (releaseSigningInputs != null) {
             create("release") {
@@ -129,7 +163,8 @@ android {
         viewBinding = true
         // BuildConfig is opt-in on AGP 8+; UpdateRepository reads
         // BuildConfig.VERSION_NAME to compare the installed app against
-        // the latest GitHub release tag, so it needs to be generated.
+        // the latest GitHub release tag, and the distribution flavors'
+        // flags (see productFlavors) live there, so it needs to be generated.
         buildConfig = true
     }
 }
@@ -144,8 +179,15 @@ android.applicationVariants.configureEach {
         mergedFlavor.versionName
             ?: error("Release APK filename requires a versionName.")
 
+    // The github flavor keeps the exact `<applicationId>-<versionName>.apk`
+    // name release.yml uploads and UpdateApkAssets matches. The fdroid flavor
+    // gets a `-fdroid` suffix so a local `assembleRelease` (which now builds
+    // both flavors) never yields two identically named APKs; F-Droid's build
+    // server ignores the filename.
+    val flavorSuffix = if (flavorName == "github") "" else "-$flavorName"
+
     outputs.configureEach {
-        (this as BaseVariantOutputImpl).outputFileName = "$applicationId-$versionName.apk"
+        (this as BaseVariantOutputImpl).outputFileName = "$applicationId-$versionName$flavorSuffix.apk"
     }
 }
 

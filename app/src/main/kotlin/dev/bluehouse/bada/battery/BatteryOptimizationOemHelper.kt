@@ -30,7 +30,7 @@ import android.provider.Settings
  *   1. **Data layer** — pure-Kotlin / JVM-testable. [detectFamily] and
  *      [candidatesFor] take strings and produce structured [Candidate]
  *      records. No Android types are constructed, so unit tests in
- *      `:app:testDebugUnitTest` can exercise them without Robolectric or
+ *      `:app:testGithubDebugUnitTest` can exercise them without Robolectric or
  *      `Intent`-stub surgery.
  *   2. **Android layer** — [intentsForCurrentDevice] / [isAlreadyExempt]
  *      reach into [Build] and [Context] / [PowerManager] and translate

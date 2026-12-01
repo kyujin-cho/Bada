@@ -63,7 +63,7 @@ Two network topologies matter now:
 ### Devices under test (DUTs)
 
 - [ ] **LibreDrop device:** Android device running the LibreDrop debug APK from
-      `./gradlew :app:assembleDebug`. `minSdk = 24`, but for this
+      `./gradlew :app:assembleGithubDebug`. `minSdk = 24`, but for this
       runbook prefer Android 12+ to match common test devices.
 - [ ] **Stock Pixel peer:** A Pixel device with **clean GMS**, on a
       reasonably recent Android version (Android 13 / 14 / 15
