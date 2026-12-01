@@ -1,0 +1,32 @@
+Bada is an Android app for sending and receiving files with Quick Share / Nearby Share peers, without using Google Play Services for the protocol implementation. It is an independent open-source project and is not affiliated with or endorsed by Google.
+
+<b>What it does</b>
+
+• Receives files from nearby Quick Share senders and saves them to Downloads or to a folder you choose in the app.
+• Sends files from Android's system share sheet to Quick Share peers.
+• Sends whole folders from the Send folder button, preserving the folder layout on the receiver.
+• Shows the familiar 4-digit confirmation PIN before a transfer is accepted.
+• Lets you choose the advertised device name that senders see.
+
+<b>Transports</b>
+
+Bada supports same-LAN shared Wi-Fi, Bluetooth Low Energy (BLE) for nearby discovery and bootstrap, and Wi-Fi Direct for transfers between devices that are not on the same Wi-Fi network.
+
+<b>Compatibility</b>
+
+Bada targets interoperability with stock Android Quick Share (Pixel and Samsung One UI), NearDrop on macOS, and Quick Share on Windows. Testing so far has covered stock Android and Samsung devices; NearDrop and Windows are not yet tested. Apple AirDrop, AWDL and iPhone discovery are out of scope.
+
+Bada is still an early project. Guest Wi-Fi, client isolation or multicast filtering can make peers disappear on the same-LAN path.
+
+<b>Permissions</b>
+
+• Nearby Wi-Fi devices, Bluetooth advertise / scan / connect: discover and advertise nearby peers.
+• Notifications: show the foreground receiver, incoming transfer prompts and progress.
+• Location on Android 11 and lower only: required by Android for BLE scanning and some Wi-Fi APIs. Bada does not use your physical location.
+• Battery optimization exemption (optional): keeps the receiver alive on devices that aggressively stop background services.
+
+Updates come through F-Droid. Bada can also check GitHub for new releases, but that check is off by default in this build and runs only if you turn it on in Settings.
+
+Requires Android 7.0 or newer.
+
+Quick Share is a trademark of Google LLC; it is mentioned here only to describe compatibility.
