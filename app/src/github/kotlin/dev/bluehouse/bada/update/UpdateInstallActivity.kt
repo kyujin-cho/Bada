@@ -35,7 +35,7 @@ import dev.bluehouse.bada.R
  * 4. Otherwise → enqueues [UpdateDownloadInstaller.enqueue] (an expedited
  *    WorkManager download → system installer) and finishes immediately.
  *
- * INVOKED BY: PendingIntent in [UpdateNotifier.downloadAndInstallIntent].
+ * INVOKED BY: PendingIntent in [UpdateNotificationFlavorAction.build].
  * Manifest: registered transparent, `exported=false`, `excludeFromRecents`,
  * `noHistory` so it never lingers in the task list. Needs the
  * `REQUEST_INSTALL_PACKAGES` manifest permission.

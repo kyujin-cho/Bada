@@ -50,6 +50,14 @@ subprojects {
         autoCorrect = false
         parallel = true
         ignoreFailures = false
+        // Default sources are src/{main,test}/{java,kotlin}; also cover the
+        // :app distribution-flavor production source sets (#331), e.g. the
+        // github-only in-app update install classes (#335).
+        source.from(
+            listOf("github", "fdroid")
+                .map { file("src/$it/kotlin") }
+                .filter { it.isDirectory },
+        )
     }
 
     dependencies {

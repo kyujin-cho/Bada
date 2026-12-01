@@ -13,9 +13,10 @@ import dev.bluehouse.bada.R
 
 /**
  * The single `app_update` notification channel shared by every auto-update
- * surface: the "update available" alert ([UpdateNotifier]), the download
- * progress / failure notifications ([UpdateDownloadInstaller]), and the
- * install-confirm fallback ([UpdateInstallReceiver]).
+ * surface: the "update available" alert ([UpdateNotifier]) and, in the
+ * `github` flavor only, the download progress / failure notifications
+ * (`UpdateDownloadInstaller`) and the install-confirm fallback
+ * (`UpdateInstallReceiver`).
  */
 internal object UpdateNotificationChannel {
     const val ID = "app_update"

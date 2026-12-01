@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_notification_action_fdroid">打开 F-Droid</string>
+    <string name="update_notification_text">版本 %1$s 已发布。更新通过 F-Droid 提供。</string>
+    <string name="settings_auto_update_subtitle">此版本默认关闭：更新通过 F-Droid 提供。开启后，每 6 小时检查一次 GitHub 上是否有更新的 Bada 版本，有则显示通知。</string>
+</resources>

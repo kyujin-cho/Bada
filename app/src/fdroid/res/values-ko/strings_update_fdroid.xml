@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_notification_action_fdroid">F-Droid 열기</string>
+    <string name="update_notification_text">버전 %1$s이(가) 출시되었습니다. 업데이트는 F-Droid를 통해 제공됩니다.</string>
+    <string name="settings_auto_update_subtitle">이 빌드에서는 기본적으로 꺼져 있으며, 업데이트는 F-Droid를 통해 제공됩니다. 켜면 6시간마다 GitHub에서 새 Bada 릴리스를 확인하고, 새 버전이 있으면 알림을 표시합니다.</string>
+</resources>

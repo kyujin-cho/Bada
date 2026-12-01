@@ -6,13 +6,14 @@
 package dev.bluehouse.bada
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
- * Pins the `fdroid` flavor's distribution [BuildConfig] flags (#332). The
- * follow-ups under #331 change the per-flavor values deliberately; any other
- * change to these flags is a regression in the F-Droid build.
+ * Pins the `fdroid` flavor's distribution [BuildConfig] flags (#332). #335
+ * turned the background GitHub update check and the in-app APK install off for
+ * this flavor; any other change to these flags is a regression in the F-Droid
+ * build.
  */
 class FdroidDistributionFlagsTest {
     @Test
@@ -21,12 +22,12 @@ class FdroidDistributionFlagsTest {
     }
 
     @Test
-    fun `background update check defaults to on`() {
-        assertTrue(BuildConfig.AUTO_UPDATE_CHECK_DEFAULT)
+    fun `background update check defaults to off`() {
+        assertFalse(BuildConfig.AUTO_UPDATE_CHECK_DEFAULT)
     }
 
     @Test
-    fun `in-app update install is enabled`() {
-        assertTrue(BuildConfig.IN_APP_UPDATE_INSTALL_ENABLED)
+    fun `in-app update install is disabled`() {
+        assertFalse(BuildConfig.IN_APP_UPDATE_INSTALL_ENABLED)
     }
 }

@@ -128,13 +128,17 @@ visibility, plus one for its own update flow:
   use physical location.
 - **Battery optimization exemption**: optional, but useful on OEM builds that
   aggressively stop background foreground services.
-- **Install unknown apps** (`REQUEST_INSTALL_PACKAGES`): lets the in-app
-  self-update install a newer Bada APK downloaded from GitHub releases; the
-  system still shows its own confirm dialog, and the grant is opt-in.
+- **Install unknown apps** (`REQUEST_INSTALL_PACKAGES`, GitHub build only):
+  lets the in-app self-update install a newer Bada APK downloaded from GitHub
+  releases; the system still shows its own confirm dialog, and the grant is
+  opt-in.
 
-Bada also polls GitHub releases every 6 hours in the background to notify you
-of new versions; this can be turned off with the **Automatic update check**
-toggle in Settings.
+The GitHub build also polls GitHub releases every 6 hours in the background to
+notify you of new versions; this can be turned off with the **Automatic update
+check** toggle in Settings. The F-Droid build gets its updates through F-Droid:
+it never downloads or installs an APK itself, does not request
+`REQUEST_INSTALL_PACKAGES`, and keeps the GitHub check off until you turn the
+toggle on.
 
 ## Troubleshooting
 

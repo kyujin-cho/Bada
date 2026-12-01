@@ -99,7 +99,9 @@ android {
     //    check toggle when the user has not chosen explicitly (#335).
     //  - IN_APP_UPDATE_INSTALL_ENABLED: whether the app may download and
     //    install an update APK itself (#335).
-    // Both flavors carry today's values until the follow-up issues flip them.
+    // fdroid turns both off (#335): the GitHub check is opt-in, and F-Droid
+    // delivers updates, so the in-app download/install code, permission, and
+    // components live only in src/github/.
     flavorDimensions += "distribution"
     productFlavors {
         create("github") {
@@ -112,8 +114,8 @@ android {
         create("fdroid") {
             dimension = "distribution"
             buildConfigField("String", "DISTRIBUTION", "\"fdroid\"")
-            buildConfigField("boolean", "AUTO_UPDATE_CHECK_DEFAULT", "true")
-            buildConfigField("boolean", "IN_APP_UPDATE_INSTALL_ENABLED", "true")
+            buildConfigField("boolean", "AUTO_UPDATE_CHECK_DEFAULT", "false")
+            buildConfigField("boolean", "IN_APP_UPDATE_INSTALL_ENABLED", "false")
         }
     }
 

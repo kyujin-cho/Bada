@@ -28,10 +28,15 @@ import dev.bluehouse.bada.R
  * - Tapping the BODY opens the in-app [CheckForUpdatesActivity].
  * - Action **"View on GitHub"** — always present — opens the release page
  *   (`html_url`) in a browser.
- * - Action **"Download & install"** — present ONLY when the release has an
- *   `.apk` asset attached. Launches [UpdateInstallActivity], which downloads
- *   that APK and fires the system installer for a drop-in update. When no APK
- *   is attached the notification offers GitHub-only.
+ * - A second, distribution-specific action from [UpdateNotificationFlavorAction]
+ *   (one implementation per `distribution` flavor, #335):
+ *   - `github`: **"Download & install"**, present ONLY when the release has an
+ *     `.apk` asset attached. Launches `UpdateInstallActivity`, which downloads
+ *     that APK and fires the system installer for a drop-in update. When no
+ *     APK is attached the notification offers GitHub-only.
+ *   - `fdroid`: **"Open F-Droid"**, which opens the app's F-Droid listing. The
+ *     F-Droid build never downloads or installs an APK itself; F-Droid
+ *     delivers the update.
  *
  * WHY IT EXISTS
  * -------------
@@ -50,7 +55,8 @@ internal object UpdateNotifier {
      * @param version     the newer release version, e.g. `20260701.01`.
      * @param releaseUrl  GitHub release page — the "View on GitHub" target.
      * @param apkAssetUrl direct `.apk` download URL, or `null` when the release
-     *                    has no APK attached (then no "Download & install").
+     *                    has no APK attached (then the `github` flavor offers
+     *                    no "Download & install").
      */
     fun notifyUpdateAvailable(
         context: Context,
@@ -76,14 +82,11 @@ internal object UpdateNotifier {
                     viewOnGitHubIntent(appContext, releaseUrl),
                 )
 
-        // Adaptive: only offer a direct install when the release hosts the APK.
-        if (apkAssetUrl != null) {
-            builder.addAction(
-                0,
-                appContext.getString(R.string.update_notification_action_download),
-                downloadAndInstallIntent(appContext, apkAssetUrl, version, releaseUrl),
-            )
-        }
+        // github: "Download & install", only when the release hosts the APK.
+        // fdroid: "Open F-Droid"; that build never downloads an APK itself.
+        UpdateNotificationFlavorAction
+            .build(appContext, version, releaseUrl, apkAssetUrl)
+            ?.let(builder::addAction)
 
         // notify() no-ops if POST_NOTIFICATIONS is not granted on 33+.
         NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, builder.build())
@@ -113,29 +116,12 @@ internal object UpdateNotifier {
         return PendingIntent.getActivity(context, REQ_VIEW_GITHUB, intent, immutableFlags())
     }
 
-    /**
-     * "Download & install" → the trampoline that gates + starts the install.
-     * The release URL rides along so debug builds (which cannot self-install
-     * the release APK) can fall back to opening the release page.
-     */
-    private fun downloadAndInstallIntent(
-        context: Context,
-        apkAssetUrl: String,
-        version: String,
-        releaseUrl: String,
-    ): PendingIntent {
-        val intent =
-            Intent(context, UpdateInstallActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra(UpdateInstallActivity.EXTRA_APK_URL, apkAssetUrl)
-                .putExtra(UpdateInstallActivity.EXTRA_VERSION, version)
-                .putExtra(UpdateInstallActivity.EXTRA_RELEASE_URL, releaseUrl)
-        return PendingIntent.getActivity(context, REQ_DOWNLOAD, intent, immutableFlags())
-    }
-
-    private fun immutableFlags(): Int = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    /** Shared with [UpdateNotificationFlavorAction] so every action uses the same flags. */
+    fun immutableFlags(): Int = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
     private const val REQ_OPEN_SCREEN = 1
     private const val REQ_VIEW_GITHUB = 2
-    private const val REQ_DOWNLOAD = 3
+
+    /** Request code of the flavor action's PendingIntent (was the download action's). */
+    const val REQ_FLAVOR_ACTION = 3
 }
