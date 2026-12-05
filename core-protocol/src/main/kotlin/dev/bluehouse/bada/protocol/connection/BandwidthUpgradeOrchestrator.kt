@@ -268,13 +268,30 @@ internal object BandwidthUpgradeOrchestrator {
             // sequence-numbered prior stream to merge against; decline it
             // before anything is torn down and stay where we are.
             logger("medium-upgrade: client declined ${credentials.medium} offer on a plaintext channel")
-            oldChannel.sendOfflineFrame(BandwidthUpgradeFrames.upgradeFailure(credentials.medium))
+            // Not every medium has an UpgradePathInfo wire slot (BLE_L2CAP
+            // does not), so the failure frame is best-effort.
+            runCatching { BandwidthUpgradeFrames.upgradeFailure(credentials.medium) }
+                .getOrNull()
+                ?.let { oldChannel.sendOfflineFrame(it) }
+            return ActiveTransportChannel(oldChannel, currentMedium)
+        }
+        if (credentials.medium == currentMedium) {
+            // A peer can offer the medium we are already on (a receiver whose
+            // preferred rung failed to prepare falls back to its bootstrap).
+            // Adopting it would open a duplicate transport that nobody
+            // accepts, so decline and keep the working channel.
+            logger("medium-upgrade: client declined ${credentials.medium} offer for the current medium")
+            runCatching { BandwidthUpgradeFrames.upgradeFailure(credentials.medium) }
+                .getOrNull()
+                ?.let { oldChannel.sendOfflineFrame(it) }
             return ActiveTransportChannel(oldChannel, currentMedium)
         }
         val provider = mediumRegistry.providerFor(credentials.medium)
         if (provider == null) {
             logger("medium-upgrade: client has no provider for ${credentials.medium}")
-            oldChannel.sendOfflineFrame(BandwidthUpgradeFrames.upgradeFailure(credentials.medium))
+            runCatching { BandwidthUpgradeFrames.upgradeFailure(credentials.medium) }
+                .getOrNull()
+                ?.let { oldChannel.sendOfflineFrame(it) }
             return ActiveTransportChannel(oldChannel, currentMedium)
         }
 
