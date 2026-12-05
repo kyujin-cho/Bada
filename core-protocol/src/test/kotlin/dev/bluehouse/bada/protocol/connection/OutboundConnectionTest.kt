@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -783,7 +784,7 @@ class OutboundConnectionTest {
         }
 
     @Test
-    fun `preconnected BLE bootstrap streams payloads when Wi-Fi Direct offer never arrives`() =
+    fun `preconnected BLE bootstrap fails before payloads when Wi-Fi Direct offer never arrives`() =
         runBlocking {
             withTimeout(WALLCLOCK_TIMEOUT_MS) {
                 val (client, server) = connectedSocketPair()
@@ -822,27 +823,34 @@ class OutboundConnectionTest {
 
                 coroutineScope {
                     val outboundJob = async { outbound.run(files) }
+                    val inboundJob = async { inbound.run(factory) }
 
-                    launch {
-                        inbound.state.first { it is InboundConnectionState.WaitingForUserConsent }
-                        inbound.submitUserConsent(accepted = true)
-                    }
+                    val consentJob =
+                        launch {
+                            inbound.state.first { it is InboundConnectionState.WaitingForUserConsent }
+                            inbound.submitUserConsent(accepted = true)
+                        }
 
-                    val inboundResult = inbound.run(factory)
+                    // A BLE bootstrap cannot carry payloads, so a receiver
+                    // that never offers Wi-Fi Direct must fail the send
+                    // instead of streaming into a link that silently drops
+                    // everything (#347).
                     val outboundResult = outboundJob.await()
+                    assertThat(outboundResult).isInstanceOf(OutboundResult.Failed::class.java)
+                    assertThat((outboundResult as OutboundResult.Failed).reason)
+                        .contains("Wi-Fi Direct upgrade was required before payload streaming")
 
-                    assertThat(outboundResult).isEqualTo(OutboundResult.Completed)
-                    assertThat(inboundResult).isInstanceOf(InboundResult.Completed::class.java)
+                    consentJob.cancel()
+                    inbound.cancel()
+                    withTimeoutOrNull(5_000) { runCatching { inboundJob.await() } }
+                    inboundJob.cancel()
                 }
 
-                assertThat(factory.output[payloadId]?.toByteArray()).isEqualTo(fileBytes)
-                assertThat(outbound.state.value).isEqualTo(OutboundConnectionState.Completed)
-                assertThat(inbound.activeMedium.value).isEqualTo(Medium.BLE)
-                assertThat(logs)
-                    .contains(
-                        "medium-upgrade: Wi-Fi Direct upgrade was not offered before payload streaming; " +
-                            "continuing on BLE",
-                    )
+                assertThat(factory.output).isEmpty()
+                assertThat(outbound.state.value).isInstanceOf(OutboundConnectionState.Failed::class.java)
+                assertThat(
+                    logs.any { it.contains("Wi-Fi Direct upgrade was required before payload streaming") },
+                ).isTrue()
             }
         }
 
@@ -1260,6 +1268,126 @@ class OutboundConnectionTest {
                 }
             }
         }
+
+    @Test
+    fun `preconnected BLE bootstrap adopts a Wi-Fi Direct offer that arrives after the pre-UKEY2 probe`() =
+        runBlocking {
+            withTimeout(WALLCLOCK_TIMEOUT_MS) {
+                val (client, server) = connectedSocketPair()
+                val (newClient, newServer) = connectedSocketPair()
+                val logs = java.util.Collections.synchronizedList(mutableListOf<String>())
+                val adoptProvider =
+                    object : MediumProvider {
+                        override val medium: Medium = Medium.WIFI_DIRECT
+
+                        override fun isSupported(): Boolean = true
+
+                        override suspend fun adoptUpgrade(credentials: UpgradePathCredentials): UpgradedTransport =
+                            UpgradedTransport.SocketBacked(Medium.WIFI_DIRECT, newClient)
+                    }
+                val outbound =
+                    OutboundConnection(
+                        transport = client.asConnectedTransport(Medium.BLE),
+                        secureRandom = SecureRandom("outbound-ble-late-offer".toByteArray()),
+                        mediumRegistry =
+                            MediumRegistry(
+                                providers =
+                                    listOf(
+                                        MediumRegistry.DefaultWifiLan.providerFor(Medium.WIFI_LAN)!!,
+                                        adoptProvider,
+                                        SupportedProvider(Medium.BLE),
+                                    ),
+                                ladder = MediumLadder(listOf(Medium.WIFI_DIRECT, Medium.WIFI_LAN, Medium.BLE)),
+                            ),
+                        logger = logs::add,
+                    )
+                val files = listOf(bytesSource("ble-late-offer.bin", ByteArray(256), 0x5158L))
+
+                try {
+                    coroutineScope {
+                        val outboundJob = async { outbound.run(files) }
+                        // Scripted receiver: completes the handshake, then
+                        // offers Wi-Fi Direct only 1 s after the
+                        // ConnectionRequest — past the 400 ms pre-UKEY2 probe,
+                        // inside the 3 s post-UKEY2 window.
+                        val peerJob =
+                            async(Dispatchers.IO) {
+                                runScriptedLateOfferingReceiver(
+                                    oldSocket = server,
+                                    newTransportFramed = FramedConnection(newServer),
+                                    offerDelayMillis = 1_000L,
+                                )
+                            }
+
+                        outbound.activeMedium.first { it == Medium.WIFI_DIRECT }
+                        peerJob.await()
+
+                        val log = logs.toList()
+                        assertThat(log.any { it.contains("no pre-UKEY2 upgrade offer; continuing on BLE") })
+                            .isTrue()
+                        assertThat(log.any { it.contains("client completed WIFI_DIRECT") }).isTrue()
+
+                        outbound.cancel()
+                        assertThat(outboundJob.await()).isInstanceOf(OutboundResult.Cancelled::class.java)
+                    }
+                } finally {
+                    runCatching { FramedConnection(server).close() }
+                    runCatching { FramedConnection(newServer).close() }
+                }
+            }
+        }
+
+    /**
+     * Drives a BLE receiver that stays silent through the sender's raw
+     * pre-UKEY2 offer probe and only offers Wi-Fi Direct after
+     * [offerDelayMillis] on the secure channel, then completes the
+     * client-side transport swap.
+     */
+    private suspend fun runScriptedLateOfferingReceiver(
+        oldSocket: Socket,
+        newTransportFramed: FramedConnection,
+        offerDelayMillis: Long,
+    ) {
+        val framed = FramedConnection(oldSocket)
+        val request = OfflineFrame.parseFrom(framed.receiveFrame())
+        assertThat(request.v1.type).isEqualTo(V1Frame.FrameType.CONNECTION_REQUEST)
+        val handshake = Ukey2Server.performHandshake(framed)
+        framed.sendFrame(OfflineFrames.connectionResponse().toByteArray())
+        val peerResponse = OfflineFrame.parseFrom(framed.receiveFrame())
+        assertThat(peerResponse.isConnectionResponse()).isTrue()
+        val keys =
+            D2DKeyDerivation.derive(
+                dhs = handshake.dhs,
+                ukeyClientInitMsg = handshake.clientInitMsg,
+                ukeyServerInitMsg = handshake.serverInitMsg,
+                role = D2DRole.SERVER,
+            )
+        val channel = SecureChannel(framed, keys, SecureRandom())
+        delay(offerDelayMillis)
+        channel.sendOfflineFrame(
+            BandwidthUpgradeFrames.upgradePathAvailable(
+                UpgradePathCredentials.WifiDirect(
+                    ipAddress = byteArrayOf(127, 0, 0, 1),
+                    port = 1,
+                    ssid = "DIRECT-xy-test",
+                    passphrase = "12345678",
+                    frequency = 5_180,
+                ),
+            ),
+        )
+        val intro = OfflineFrame.parseFrom(newTransportFramed.receiveFrame())
+        assertThat(intro.v1.bandwidthUpgradeNegotiation.eventType)
+            .isEqualTo(BandwidthUpgradeNegotiationFrame.EventType.CLIENT_INTRODUCTION)
+        newTransportFramed.sendFrame(BandwidthUpgradeFrames.clientIntroductionAck().toByteArray())
+        val senderLastWrite = channel.receiveOfflineFrame()
+        assertThat(senderLastWrite.v1.bandwidthUpgradeNegotiation.eventType)
+            .isEqualTo(BandwidthUpgradeNegotiationFrame.EventType.LAST_WRITE_TO_PRIOR_CHANNEL)
+        channel.sendOfflineFrame(BandwidthUpgradeFrames.lastWriteToPriorChannel())
+        val senderSafeToClose = channel.receiveOfflineFrame()
+        assertThat(senderSafeToClose.v1.bandwidthUpgradeNegotiation.eventType)
+            .isEqualTo(BandwidthUpgradeNegotiationFrame.EventType.SAFE_TO_CLOSE_PRIOR_CHANNEL)
+        channel.sendOfflineFrame(BandwidthUpgradeFrames.safeToClosePriorChannel())
+    }
 
     @Test
     fun `preconnected BLE bootstrap times out when pre-UKEY2 peer stays silent`() =
