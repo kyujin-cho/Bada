@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 Bada contributors.
+
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!--
+  fdroid flavor only (#335). The F-Droid build never downloads or installs an
+  APK: F-Droid delivers updates, and the background GitHub check is opt-in.
+  update_notification_text and settings_auto_update_subtitle override the
+  src/main copies for this flavor; keep all locales in step.
+-->
+<resources>
+    <string name="update_notification_action_fdroid">Открыть F-Droid</string>
+    <string name="update_notification_text">Доступна версия %1$s. Обновления приходят через F-Droid.</string>
+    <string name="settings_auto_update_subtitle">По умолчанию выключено в этой сборке: обновления приходят через F-Droid. Если включить, Bada будет каждые 6 часов проверять GitHub на новую версию и показывать уведомление, когда она появится.</string>
+</resources>

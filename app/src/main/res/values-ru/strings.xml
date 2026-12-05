@@ -1,0 +1,420 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Russian (`ru`) string overrides. The Android resource system
+  picks this file for any device whose primary locale resolves to
+  Russian (`ru`, `ru-rRU`, and other `ru-r*` variants); every other
+  locale falls back to the canonical English copy in
+  `values/strings.xml`.
+
+  Pairing additions: when adding a new translatable string, add the
+  English copy in `values/strings.xml` first, then the Russian
+  rendering here. Keep the resource name identical between both
+  files. Format placeholders (%1$s, %1$d, %2$s, %% etc.), escaped
+  glyphs, and hard line breaks (\n) are preserved verbatim —
+  translators only adjust the surrounding prose.
+
+  A small set of strings is intentionally NOT translated here:
+    * `app_name`, contributor display names, brand-y labels
+      ("Bada", "Quick Share", "Wi-Fi Direct", "Material 3
+      Expressive") — proper nouns.
+    * `credit_teqhnikacross_desc` — contributor asked for this line
+      to stay in English.
+    * `credit_parami_desc` — kept as the same English motto across
+      all locales.
+  Strings marked `translatable="false"` in `values/strings.xml` are
+  omitted on purpose.
+
+  Plural-sensitive counts ("N files", "N items") are phrased with a
+  colon ("Файлов: %d") instead of a case-dependent noun form, because
+  the app does not use <plurals> resources yet.
+-->
+<resources>
+
+    <!-- Bottom-navigation tab labels for MainActivity. -->
+    <string name="nav_send_receive_title">Отправка/приём</string>
+    <string name="nav_settings_title">Настройки</string>
+
+    <!-- Toolbar overflow menu / Credit screen. -->
+    <string name="menu_credit">Благодарности</string>
+    <string name="credit_activity_label">Благодарности</string>
+
+    <!-- "Check for updates" entry + screen. -->
+    <string name="menu_check_updates">Проверить обновления</string>
+    <string name="update_activity_label">Проверить обновления</string>
+    <string name="update_status_checking">Проверка обновлений…</string>
+    <string name="update_status_up_to_date">У вас последняя версия</string>
+    <string name="update_status_available">Доступно обновление</string>
+    <string name="update_status_error">Не удалось проверить обновления</string>
+    <string name="update_subtitle_current_version">Текущая: %1$s</string>
+    <string name="update_button_check_again">Проверить снова</string>
+    <string name="update_button_update">Обновить</string>
+
+    <!-- Automatic update check: notification + download/install flow. -->
+    <string name="update_notification_channel_name">Обновления приложения</string>
+    <string name="update_notification_channel_desc">Сообщает, когда на GitHub появляется новая версия Bada.</string>
+    <string name="update_notification_title">Доступно обновление Bada</string>
+    <string name="update_notification_text">Версия %1$s готова к установке</string>
+    <string name="update_notification_action_github">Открыть на GitHub</string>
+    <string name="update_notification_action_download">Скачать и установить</string>
+    <string name="update_downloading_title">Загрузка обновления…</string>
+    <string name="update_download_failed_title">Не удалось скачать обновление</string>
+    <string name="update_download_failed_text">Не удалось скачать обновление. Нажмите на уведомление, чтобы повторить, или откройте GitHub.</string>
+    <string name="update_install_need_unknown_sources">Разрешите Bada установку приложений и снова нажмите «Скачать».</string>
+    <string name="update_install_started">Загрузка обновления…</string>
+    <string name="update_install_success">Обновление Bada установлено</string>
+    <string name="update_install_failed">Не удалось установить обновление</string>
+    <string name="update_confirm_notification_title">Подтвердите обновление Bada</string>
+    <string name="update_confirm_notification_text">Нажмите, чтобы проверить и завершить установку обновления.</string>
+    <string name="update_open_release_failed">Не удалось открыть страницу релиза.</string>
+    <string name="settings_auto_update_title">Автоматическая проверка обновлений</string>
+    <string name="settings_auto_update_subtitle">Каждые 6 часов проверять на GitHub новую версию Bada и показывать уведомление, когда она появится.</string>
+
+    <!-- Credit screen content. -->
+    <string name="credit_section_developer">Разработчик</string>
+    <string name="credit_section_polisher">Дизайн</string>
+    <string name="credit_section_qa">QA</string>
+    <string name="credit_section_thanks">Особая благодарность</string>
+
+    <string name="credit_kevin_desc">У меня заканчиваются мили</string>
+    <string name="credit_yeonfeel_desc">Как идти по миру, о котором никто не знает</string>
+    <string name="credit_chiyak_qa_desc">Хочу купить билет на концерт</string>
+    <string name="credit_parami_desc">Justice will be served.</string>
+    <string name="credit_teqhnikacross_desc">We all want to be loved</string>
+    <string name="credit_thanks_compact">Chiyak (предоставил токен разработчика)</string>
+    <string name="credit_avatar_description">Аватар участника</string>
+
+    <!-- File-picker entry point on the Send/Receive tab. -->
+    <string name="main_send_files_button">Отправить файлы</string>
+    <string name="main_send_files_subtitle">Выберите один или несколько файлов на этом устройстве — фото, документы, что угодно — и отправьте их на ближайшее устройство Quick Share.</string>
+    <string name="main_send_files_pick_failed">Не удалось открыть выбор файлов на этом устройстве.</string>
+    <string name="main_send_files_no_selection">Файлы не выбраны.</string>
+
+    <string name="main_send_waiting">Ожидание файлов…</string>
+    <string name="main_send_preview_photo_description">Предпросмотр недавнего фото из галереи</string>
+
+    <!-- Receiver visibility controls. -->
+    <string name="main_always_visible_title">Всегда видимо</string>
+    <string name="main_always_visible_subtitle">Оставлять устройство видимым по Wi-Fi, даже когда поблизости нет отправителя с Bluetooth-сигналом. Выключите, чтобы экономить заряд: приёмник будет появляться ненадолго, только пока отправитель выполняет поиск.</string>
+    <string name="main_always_visible_off_title">Видимо при поиске</string>
+    <string name="main_always_visible_caption_on">Любой поблизости может отправить мне файлы.</string>
+    <string name="main_always_visible_caption_off">Активно, только пока устройство поблизости выполняет поиск по Bluetooth.</string>
+    <string name="main_bug_report_title">Встряхните, чтобы сообщить об ошибке</string>
+    <string name="main_bug_report_subtitle">Если включено, встряхивание телефона при открытой Bada предлагает собрать недавнюю диагностику, состояние устройства и снимок экрана в zip, который вы сохраняете сами. Ничего не отправляется автоматически.</string>
+    <string name="settings_nfc_diagnostics_title">Показывать диагностику NFC-касания</string>
+    <string name="settings_nfc_diagnostics_subtitle">Если включено, каждое касание NFC для отправки показывает сообщения на экране: результат чтения, пробуждение, устройство подключения или причину сбоя. Выключите для чистого касания, когда всё работает. Подробный журнал всегда сохраняется для отчётов об ошибках.</string>
+    <string name="main_keep_screen_on_title">Не выключать экран при передаче</string>
+    <string name="main_keep_screen_on_subtitle">Не давать экрану гаснуть во время отправки или приёма файлов, чтобы долгие передачи оставались видимыми и надёжными.</string>
+    <string name="main_transfer_expert_title">Подробные данные о передаче</string>
+    <string name="main_transfer_expert_subtitle">Показывать текущую скорость, оставшееся время, активный канал и диапазон Wi-Fi Direct на экранах передачи.</string>
+
+    <string name="transfer_expert_speed">Скорость: %1$s</string>
+    <string name="transfer_expert_speed_value">%1$s/с</string>
+    <string name="transfer_expert_eta">Осталось: %1$s</string>
+    <string name="transfer_expert_medium">Канал: %1$s</string>
+    <string name="transfer_expert_wifi_band">Диапазон Wi-Fi: %1$s</string>
+    <string name="transfer_expert_calculating">вычисление…</string>
+    <string name="transfer_expert_unknown">неизвестно</string>
+    <string name="transfer_expert_wifi_band_24">2,4 ГГц</string>
+    <string name="transfer_expert_wifi_band_5">5 ГГц</string>
+    <string name="transfer_expert_medium_bluetooth">Bluetooth</string>
+    <string name="transfer_expert_medium_wifi_hotspot">Точка доступа Wi-Fi</string>
+    <string name="transfer_expert_medium_ble">Bluetooth LE</string>
+    <string name="transfer_expert_medium_wifi_lan">Wi-Fi LAN</string>
+    <string name="transfer_expert_medium_wifi_aware">Wi-Fi Aware</string>
+    <string name="transfer_expert_medium_wifi_direct">Wi-Fi Direct</string>
+    <string name="transfer_expert_medium_web_rtc">WebRTC</string>
+    <string name="transfer_expert_medium_ble_l2cap">Bluetooth LE L2CAP</string>
+
+    <!-- Save location settings. -->
+    <string name="main_save_location_title">Сохранять полученные файлы в</string>
+    <string name="main_save_location_subtitle">Выберите, куда сохранять входящие файлы.</string>
+    <string name="main_save_location_default">Загрузки (по умолчанию)</string>
+    <string name="main_save_location_current">Текущая папка: %1$s</string>
+    <string name="main_save_location_pick">Выбрать папку</string>
+    <string name="main_save_location_clear">Сбросить</string>
+    <string name="main_save_location_pick_failed">Не удалось сохранить эту папку. Выберите другое место.</string>
+
+    <!-- Advertised Quick Share device name. -->
+    <string name="main_advertised_name_title">Имя в Quick Share</string>
+    <string name="main_advertised_name_subtitle">Устройства Quick Share поблизости видят это имя при обнаружении. Оставьте пустым, чтобы использовать имя устройства Android. Слишком длинные имена автоматически сокращаются, чтобы другие устройства могли их прочитать.</string>
+    <string name="main_advertised_name_hint">Имя устройства</string>
+    <string name="main_advertised_name_current">Сейчас видно как: %1$s</string>
+    <string name="main_advertised_name_save">Сохранить имя</string>
+    <string name="main_advertised_name_reset">Сбросить</string>
+
+    <!-- Folder-send entry point. -->
+    <string name="main_send_folder_button">Отправить папку</string>
+    <string name="main_send_folder_subtitle">Выберите папку на этом устройстве, чтобы отправить её на ближайшее устройство Quick Share. Вложенные папки и структура сохраняются на принимающей стороне.</string>
+    <string name="send_folder_subtitle_walking">Чтение содержимого папки…</string>
+    <string name="send_folder_empty">В выбранной папке нет файлов. Добавьте хотя бы один файл и повторите.</string>
+    <string name="send_folder_walk_failed">Не удалось прочитать содержимое папки. Выберите другую папку и повторите.</string>
+
+    <!-- Legacy package migration banner. -->
+    <string name="main_legacy_wvmg_banner_title">Удалите прежнее приложение</string>
+    <string name="main_legacy_wvmg_banner_body">На этом устройстве всё ещё установлена старая сборка приложения. Две установки конфликтуют по Bluetooth, из-за чего Galaxy и другие устройства Quick Share не могут обнаружить этот телефон. Нажмите «Удалить», чтобы убрать старую сборку.</string>
+    <string name="main_legacy_wvmg_banner_uninstall">Удалить старую сборку</string>
+    <string name="main_legacy_wvmg_banner_unavailable">Не удалось открыть диалог удаления для %1$s. Удалите приложение вручную в настройках системы.</string>
+
+    <!-- Battery-optimization banners. -->
+    <string name="main_battery_banner_title">Разрешить работу в фоне</string>
+    <string name="main_battery_banner_body">Телефон может перестать принимать файлы Quick Share в фоне, если приложение не исключено из оптимизации батареи. Нажмите «Открыть настройки», чтобы добавить исключение, или «Пропустить», если вы пользуетесь Quick Share только при открытом приложении.</string>
+    <string name="main_battery_banner_open">Открыть настройки</string>
+    <string name="main_battery_banner_skip">Пропустить</string>
+    <string name="main_battery_banner_unavailable">На этом устройстве не найдена подходящая страница настроек. Оптимизацию батареи можно настроить вручную в настройках системы.</string>
+
+    <string name="dialog_battery_skip_toast">Это можно изменить в настройках.</string>
+
+    <!-- Settings tab: background activity. -->
+    <string name="settings_battery_title">Работа в фоне</string>
+    <string name="settings_battery_subtitle">Исключить приложение из оптимизации батареи, чтобы оно продолжало принимать файлы Quick Share при выключенном экране.</string>
+    <string name="settings_battery_status_exempt">Сейчас: исключено из оптимизации батареи</string>
+    <string name="settings_battery_status_not_exempt">Сейчас: не исключено — приём в фоне может остановиться</string>
+    <string name="settings_battery_open">Отключить оптимизацию батареи</string>
+
+    <!-- Full-screen transfer alerts (Android 14+). -->
+    <string name="settings_fsi_title">Полноэкранные оповещения о передаче</string>
+    <string name="settings_fsi_subtitle">Разрешить полноэкранные уведомления, чтобы входящая передача показывала PIN поверх других приложений и на экране блокировки, когда Bada работает в фоне. Без этого придёт обычное уведомление — нажмите на него, чтобы увидеть PIN.</string>
+    <string name="settings_fsi_status_granted">Сейчас: полноэкранные оповещения разрешены</string>
+    <string name="settings_fsi_status_not_granted">Сейчас: не разрешены — запрос PIN приходит как уведомление</string>
+    <string name="settings_fsi_open">Открыть настройки уведомлений</string>
+    <string name="fsi_dialog_body">Когда передача приходит, пока Bada работает в фоне, Android нужно разрешение на полноэкранные уведомления, чтобы показать запрос PIN поверх экрана. Без него запрос придёт обычным уведомлением, которое нужно открыть. Откройте настройки, чтобы разрешить, или нажмите «Пропустить» и сделайте это позже на вкладке «Настройки».</string>
+    <string name="fsi_dialog_skip_toast">Это можно изменить в настройках.</string>
+
+    <!-- NFC tap to share. -->
+    <string name="settings_nfc_title">Отправка касанием NFC</string>
+    <string name="settings_nfc_subtitle">Выберите, когда другой телефон может начать передачу, коснувшись этого устройства.</string>
+    <string name="settings_nfc_mode_sheet">Только когда открыта панель приёма</string>
+    <string name="settings_nfc_mode_foreground">Пока приложение открыто</string>
+    <string name="settings_nfc_mode_background">Всегда (даже в фоне)</string>
+
+    <!-- Incoming transfer style. -->
+    <string name="settings_consent_style_title">Вид запроса на приём</string>
+    <string name="settings_consent_style_subtitle">Выберите, как выглядит запрос подтверждения, когда другое устройство хочет отправить вам файлы.</string>
+    <string name="settings_consent_style_recolored">Перекрашенные кнопки</string>
+    <string name="settings_consent_style_bridge">Стиль карточки Bridge</string>
+    <string name="settings_consent_style_sheet">Только нижняя панель</string>
+    <string name="settings_consent_style_sheet_needs_fsi">Для нижней панели нужен полноэкранный доступ, чтобы она появлялась поверх других приложений. Разрешите его на следующем экране.</string>
+
+    <!-- Permissions onboarding. -->
+    <string name="onboarding_title">Разрешения приложения</string>
+    <string name="onboarding_intro">Quick Share нужен небольшой набор разрешений Android: чтобы находить устройства поблизости в вашей локальной сети Wi-Fi, передавать и принимать короткие сигналы Bluetooth Low Energy, которые будят приёмники Quick Share рядом, и сообщать вам о передачах. Для каждого разрешения ниже указано, зачем оно нужно.</string>
+    <string name="onboarding_empty_state">На первом этапе вашему устройству не нужны разрешения, запрашиваемые во время работы. Всё готово.</string>
+    <string name="onboarding_grant_button">Выдать разрешения</string>
+    <string name="onboarding_open_settings">Открыть настройки приложения</string>
+    <string name="onboarding_continue">Продолжить без разрешений</string>
+    <string name="onboarding_continue_partial">Продолжить без части разрешений</string>
+    <string name="onboarding_continue_degraded">Продолжить в ограниченном режиме</string>
+
+    <string name="onboarding_network_card_title">Требования к обнаружению поблизости</string>
+    <string name="onboarding_network_card_body">Общая сеть Wi-Fi остаётся основным путём Quick Share, особенно для приёма. При отправке на устройство Quick Share поблизости Bada может также использовать Bluetooth, если устройства не в одной локальной сети. Для этого держите Bluetooth включённым.</string>
+    <string name="onboarding_network_card_dismiss">ОК</string>
+
+    <!-- Permission rows. -->
+    <string name="permission_nearby_wifi_title">Устройства Wi-Fi поблизости</string>
+    <string name="permission_nearby_wifi_rationale">Нужно, чтобы находить другие устройства Quick Share в той же сети Wi-Fi и сообщать им о себе. Quick Share никогда не использует это для определения вашего местоположения.</string>
+    <string name="permission_notifications_title">Уведомления</string>
+    <string name="permission_notifications_rationale">Используется для индикатора работы сервиса приёма и оповещений о входящих файлах. Без этого разрешения передачи работают, но вы о них не узнаете.</string>
+    <string name="permission_bluetooth_advertise_title">Вещание по Bluetooth</string>
+    <string name="permission_bluetooth_advertise_rationale">Используется для широковещательных сигналов Bluetooth Low Energy: один будит приёмники поблизости при начале отправки, другой делает это устройство видимым в списках Quick Share на других телефонах. Без этого разрешения передачи работают, но устройство может отображаться под общим именем, пока не начнётся соединение.</string>
+    <string name="permission_bluetooth_scan_title">Устройства Bluetooth поблизости</string>
+    <string name="permission_bluetooth_scan_rationale">Используется, чтобы слышать отправителей Quick Share рядом и включать приём только при необходимости. Quick Share никогда не использует это для определения вашего местоположения.</string>
+    <string name="permission_bluetooth_connect_title">Подключения по Bluetooth</string>
+    <string name="permission_bluetooth_connect_rationale">Используется для прямых соединений Bluetooth Low Energy и чтения состояния Bluetooth-адаптера при поиске устройств Quick Share. Передачи по-прежнему защищены шифрованием Quick Share.</string>
+    <string name="permission_legacy_nearby_location_title">Доступ к местоположению для устройств поблизости</string>
+    <string name="permission_legacy_nearby_location_rationale">В Android 11 и ниже результаты сканирования Bluetooth Low Energy требуют разрешения на местоположение. Bada использует его только для поиска устройств Quick Share поблизости и не определяет ваше физическое местоположение.</string>
+
+    <string name="permission_status_granted">Разрешено</string>
+    <string name="permission_status_denied">Обязательно — не разрешено</string>
+    <string name="permission_status_optional_denied">Необязательно — не разрешено (ограниченный режим)</string>
+    <string name="permission_status_optional_denied_ble">Необязательно — не разрешено (только mDNS)</string>
+
+    <!-- Share-intent sender flow. -->
+    <string name="send_activity_label">Отправить через Quick Share</string>
+    <string name="send_subtitle_discovering">Поиск устройств поблизости…</string>
+    <string name="send_subtitle_pick_peer">Нажмите на устройство, чтобы отправить.</string>
+    <string name="send_subtitle_no_usable_route">Устройство найдено, но поддерживаемый способ передачи пока недоступен.</string>
+    <string name="send_empty_state">Поблизости пока нет устройств. Убедитесь, что на принимающем устройстве открыт Quick Share.</string>
+    <string name="send_empty_state_no_bt_no_wifi">Устройства не найдены. Включите Bluetooth, подключитесь к той же сети Wi-Fi, что и принимающее устройство, и убедитесь, что на нём открыт Quick Share.</string>
+    <string name="send_empty_state_no_bt">По Wi-Fi устройства не найдены. Включите Bluetooth, чтобы находить и устройства вне этой сети Wi-Fi, и убедитесь, что на принимающем устройстве открыт Quick Share.</string>
+    <string name="send_bluetooth_off_banner">Bluetooth выключен. Устройства Quick Share могут не находиться или отображаться без имени.</string>
+    <string name="send_bluetooth_off_banner_action">Включить</string>
+    <string name="send_empty_state_no_wifi">Устройства не найдены. Подключите оба устройства к одной сети Wi-Fi для самого надёжного поиска и убедитесь, что на принимающем устройстве открыт Quick Share.</string>
+
+    <string name="send_network_hint_title">Требования к обнаружению поблизости</string>
+    <string name="send_network_hint_body">Общая сеть Wi-Fi остаётся основным путём. Некоторые приёмники можно определить по BLE ещё до того, как они предоставят поддерживаемый способ передачи; подключите оба устройства к одной сети Wi-Fi или оставьте Bluetooth доступным для поддерживаемых способов подключения.</string>
+    <string name="send_network_hint_dismiss">Понятно</string>
+    <string name="send_help_link">Не находите устройство?</string>
+
+    <!-- "Can't find the device?" bottom sheet. -->
+    <string name="send_help_sheet_title">Не находите устройство?</string>
+    <string name="send_help_sheet_visibility_title">Проверьте режим на принимающем устройстве</string>
+    <string name="send_help_sheet_visibility_body">На принимающем устройстве убедитесь, что переключатель показывает «Готово к приёму». В этом режиме любой поблизости может отправлять ему файлы. Если режим уже включён, но устройство не появляется, полностью закройте Bada на обоих устройствах и откройте снова.</string>
+    <string name="send_help_sheet_qr_title">Или поделитесь по QR-коду</string>
+    <string name="send_help_sheet_qr_body">Если принимающее устройство так и не появилось, нажмите кнопку QR-кода в правом верхнем углу этой карточки. Пусть принимающая сторона отсканирует код или откроет ссылку, чтобы начать передачу.</string>
+    <string name="send_help_sheet_tap_title">Отправка касанием</string>
+    <string name="send_help_sheet_tap_body">Чтобы отправить касанием, приложите телефоны друг к другу задними панелями. Второму телефону нужен только включённый экран — открывать приложение не обязательно. Касанием отправляет только один телефон: если второй тоже на экране отправки, ни один не сможет принять касание, поэтому оставьте его на главном экране.</string>
+    <string name="send_help_sheet_compat_title">Проверьте совместимость устройств</string>
+    <string name="send_help_sheet_compat_body">Bada пока экспериментальный проект. На некоторых устройствах собеседник может быть виден, но не сможет принимать файлы, а некоторые устройства могут вообще не обнаруживаться. Мы планируем расширить поддержку устройств в будущих обновлениях.</string>
+    <string name="send_help_sheet_close">Понятно</string>
+
+    <string name="send_show_qr">Показать QR</string>
+    <string name="send_cancel">Отмена</string>
+    <string name="send_done">Готово</string>
+    <string name="send_unsupported">Не удалось отправить. В запросе не было файла или текста.</string>
+
+    <!-- Payload summary templates. -->
+    <string name="send_payload_text">Отправка текста</string>
+    <string name="send_payload_link">Отправка ссылки</string>
+    <string name="send_payload_single_file">1 файл</string>
+    <string name="send_payload_multiple_files">Файлов: %1$d</string>
+
+    <!-- Connection-phase labels. -->
+    <string name="send_phase_connecting">Подключение…</string>
+    <string name="send_phase_handshaking">Безопасное сопряжение…</string>
+    <string name="send_phase_awaiting_acceptance">Ожидание подтверждения от получателя</string>
+    <string name="send_phase_sending">Отправка</string>
+    <string name="send_phase_completed">Успешно отправлено</string>
+    <string name="send_phase_rejected">Получатель отклонил передачу</string>
+    <string name="send_phase_rejected_by_named">Передача отклонена: %1$s</string>
+    <string name="send_phase_cancelled">Передача отменена</string>
+    <string name="send_phase_declined_automatically">Принимающее устройство сейчас не может принимать файлы</string>
+    <string name="send_cancel_reason_declined_automatically">Измените настройку приёма в Quick Share на том устройстве и повторите. Возможно, там разрешён приём только от контактов или собственных устройств.</string>
+    <string name="send_cancel_reason_here">Отменено на этом устройстве.</string>
+    <string name="send_cancel_reason_receiver_closed_request">Принимающее устройство закрыло запрос.</string>
+    <string name="send_cancel_reason_receiver_stopped">Принимающее устройство остановило передачу.</string>
+    <string name="send_phase_failed">Передача не удалась</string>
+
+    <!-- Status-panel messages. -->
+    <string name="send_status_target">Получатель: %1$s</string>
+    <string name="send_status_pin_prompt">Убедитесь, что код совпадает с кодом на экране получателя.</string>
+    <string name="send_status_failure_reason">Причина: %1$s</string>
+    <string name="send_status_progress">%1$s из %2$s</string>
+    <string name="send_status_retrying_route">Повтор через %1$s…</string>
+    <string name="send_status_tap_waiting_wifi">Ожидание Wi‑Fi…</string>
+    <string name="send_status_rate">%1$s/с</string>
+    <string name="send_status_eta">осталось %1$s</string>
+    <string name="send_status_duration_few_seconds">меньше секунды</string>
+    <string name="send_status_duration_seconds">%1$d сек.</string>
+    <string name="send_status_duration_about_minutes">около %1$d мин.</string>
+    <string name="send_status_duration_about_hours">около %1$d ч.</string>
+
+    <!-- Shake-to-report bug-report flow. -->
+    <string name="bug_report_confirm_title">Хотите сообщить об ошибке?</string>
+    <string name="bug_report_confirm_body">Bada соберёт недавнюю диагностику, состояние устройства и снимок экрана в zip, который останется на устройстве, пока вы не выберете, куда его сохранить.</string>
+    <string name="bug_report_confirm_yes">Да</string>
+    <string name="bug_report_confirm_no">Нет</string>
+    <string name="bug_report_include_bssid_label">Включить более подробные данные (BSSID Wi-Fi и диагностику устройств поблизости)</string>
+    <string name="bug_report_collecting">Подготовка отчёта об ошибке…</string>
+    <string name="bug_report_collect_failed">Не удалось подготовить отчёт об ошибке: %1$s</string>
+    <string name="bug_report_save_cancelled">Сохранение отчёта отменено.</string>
+    <string name="bug_report_save_failed">Не удалось сохранить отчёт об ошибке: %1$s</string>
+    <string name="bug_report_saved_title">Отчёт об ошибке сохранён</string>
+    <string name="bug_report_saved_body">Архив с отчётом сохранён. Можно открыть GitHub и вручную приложить его к новой задаче.</string>
+    <string name="bug_report_saved_open_issue">Открыть задачу на GitHub</string>
+    <string name="bug_report_saved_dismiss">Закрыть</string>
+    <string name="bug_report_issue_chooser">Открыть с помощью</string>
+    <string name="bug_report_issue_unavailable">Нет браузера или подходящего приложения, чтобы открыть GitHub.</string>
+
+    <!-- QR-code screen. -->
+    <string name="show_qr_title">QR-код и ссылка</string>
+    <string name="show_qr_intro">Попросите получателя отсканировать QR-код или открыть ссылку. Любой, у кого есть код или ссылка, может получить файлы или отправить их касанием на iPhone.</string>
+    <string name="show_qr_image_description">QR-код со ссылкой для сопряжения Quick Share</string>
+    <string name="show_qr_done">Готово</string>
+    <string name="show_qr_close">Закрыть</string>
+    <string name="show_qr_copy_link">Копировать ссылку</string>
+    <string name="show_qr_link_copied">Ссылка скопирована</string>
+
+    <!-- Consent trampoline. -->
+    <string name="consent_activity_label">Входящая передача</string>
+    <string name="consent_pin_label">PIN</string>
+    <string name="consent_files_label">Файлы для получения</string>
+    <string name="consent_button_accept">Принять</string>
+    <string name="consent_button_reject">Отклонить</string>
+    <string name="consent_unknown_sender">Устройство поблизости хочет поделиться</string>
+    <string name="consent_title_with_name">%1$s хочет поделиться</string>
+    <string name="consent_title_with_name_images">%1$s хочет поделиться изображениями</string>
+    <string name="consent_title_with_name_videos">%1$s хочет поделиться видео</string>
+    <string name="consent_title_with_name_files">%1$s хочет поделиться файлами</string>
+    <string name="consent_summary_n_items">Элементов: %1$d (%2$s)</string>
+    <string name="consent_summary_no_items">нет элементов</string>
+    <string name="consent_summary_folder">Папка «%1$s» (файлов: %2$d, %3$s)</string>
+    <string name="consent_file_line">%1$s\n%2$s</string>
+    <string name="consent_text_line_with_title">%1$s\n%2$s</string>
+    <string name="consent_more_items">…и ещё %1$d</string>
+    <string name="consent_dismissed">Передача больше не ожидает подтверждения</string>
+
+    <string name="consent_state_receiving">Приём…</string>
+    <string name="consent_state_progress">%1$s / %2$s</string>
+    <string name="consent_state_completed">Передача завершена</string>
+    <string name="consent_state_completed_one">Получен 1 файл</string>
+    <string name="consent_state_completed_many">Получено файлов: %1$d</string>
+    <string name="consent_state_failed">Передача не удалась</string>
+    <string name="consent_state_cancelled">Передача отменена</string>
+    <string name="consent_state_view_image">Открыть изображение</string>
+    <string name="consent_state_close">Закрыть</string>
+    <string name="consent_state_view_image_unavailable">Нет приложения, которое может открыть это изображение.</string>
+
+    <string name="consent_state_waiting_title">Готово к приёму</string>
+    <string name="consent_state_waiting_body">Ожидание устройства поблизости…</string>
+
+    <!-- Quick Settings tile. -->
+    <string name="qs_tile_subtitle_on">Видимо</string>
+    <string name="qs_tile_subtitle_off">Выкл.</string>
+    <string name="qs_tile_content_desc_on">Bada доступна устройствам поблизости</string>
+    <string name="qs_tile_content_desc_off">Bada недоступна</string>
+
+    <!-- NFC HCE service descriptions. -->
+    <string name="nfc_tap_hce_service_description">Bada: отправка касанием Quick Share</string>
+    <string name="nfc_hce_service_description">Bada: NFC-ссылка</string>
+    <string name="nfc_namecard_hce_service_description">Bada: визитка</string>
+
+    <!-- Name Card. -->
+    <string name="settings_master_on">Bada включена</string>
+    <string name="settings_master_off">Bada выключена</string>
+    <string name="main_master_off_caption">Bada выключена. Включите её в настройках, чтобы принимать файлы.</string>
+    <string name="settings_name_card_row_title">Визитка</string>
+    <string name="settings_name_card_row_subtitle">Настройте контактную карточку, которой делитесь касанием телефонов</string>
+    <string name="name_card_activity_label">Визитка</string>
+    <string name="name_card_setup_title">Моя визитка</string>
+    <string name="name_card_setup_subtitle">Передаётся другому телефону с Bada при касании. Оставьте пустым, чтобы использовать имя и номер вашего телефона.</string>
+    <string name="name_card_enable_title">Делиться визиткой при касании</string>
+    <string name="name_card_field_name">Имя</string>
+    <string name="name_card_field_phone">Телефон</string>
+    <string name="name_card_field_email">Эл. почта</string>
+    <string name="name_card_use_phone_info">Использовать данные телефона</string>
+    <string name="name_card_use_phone_info_filled">Заполнено из данных телефона</string>
+    <string name="name_card_use_phone_info_empty">На телефоне не найдено данных для заполнения</string>
+    <string name="name_card_use_phone_info_denied">Доступ запрещён — введите данные вручную</string>
+    <string name="name_card_save">Сохранить</string>
+    <string name="name_card_saved">Визитка сохранена</string>
+    <string name="name_card_clear">Очистить</string>
+    <string name="name_card_cleared">Визитка очищена</string>
+    <string name="name_card_save_empty">Сначала введите имя, телефон или эл. почту</string>
+    <string name="name_card_choose_share">Выберите, чем поделиться</string>
+    <string name="name_card_choose_share_title">Выберите, чем поделиться</string>
+    <string name="name_card_share_saved">Выбор сохранён</string>
+    <string name="name_card_transfer_connecting">Подключение…</string>
+    <string name="name_card_transfer_failed">Не удалось подключиться</string>
+    <string name="name_card_transfer_share">Поделиться</string>
+    <string name="name_card_transfer_receive_only">Только приём</string>
+    <string name="name_card_transfer_save">Сохранить</string>
+    <string name="name_card_transfer_done">Готово</string>
+    <string name="name_card_transfer_no_name">(Без имени)</string>
+    <string name="name_card_transfer_waiting">Ожидание…</string>
+    <string name="name_card_transfer_declined">Другая сторона отказалась делиться контактом</string>
+    <string name="name_card_transfer_no_response">Нет ответа</string>
+    <string name="name_card_share_error">Не удалось подготовить визитку. Ничего не отправлено.</string>
+    <string name="name_card_consent_headsup_waiting">Ожидание ответа другой стороны</string>
+    <string name="name_card_consent_headsup_declined">Другая сторона отказалась делиться данными</string>
+    <string name="name_card_consent_channel">Подтверждение визитки</string>
+    <string name="name_card_exchange_channel">Обмен визитками</string>
+    <string name="name_card_exchange_notification">Отправка визитки…</string>
+
+    <!-- Settings > Theme. -->
+    <string name="settings_theme_title">Тема</string>
+    <string name="settings_theme_bada_description">Исходный вид Bada с матовыми кнопками.</string>
+    <string name="settings_theme_material_expressive_description">Выразительный дизайн Material от Google: яркие цвета, кнопки, меняющие форму, и пружинная анимация.</string>
+    <string name="settings_wallpaper_colors_title">Цвета обоев</string>
+    <string name="settings_wallpaper_colors_subtitle">Подстроить цвета приложения под обои.</string>
+
+</resources>
