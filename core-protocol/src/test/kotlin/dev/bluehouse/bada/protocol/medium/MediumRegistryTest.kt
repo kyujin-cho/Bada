@@ -308,4 +308,34 @@ class MediumRegistryTest {
             assertThat(lan.prepareCalls).isEqualTo(0)
             assertThat(bleL2cap.prepareCalls).isEqualTo(1)
         }
+
+    @Test
+    fun `prepareBestUpgradeForCurrentTransport never offers the current medium`() =
+        runTest {
+            // Wi-Fi Direct cannot prepare (the receiver has Wi-Fi off), and
+            // the only rung left is the BLE_L2CAP bootstrap itself. Offering
+            // it makes the sender try to adopt a second transport for the
+            // medium it is already on (#347 field run).
+            val direct = FakeProvider(medium = Medium.WIFI_DIRECT, preparedCredentials = null)
+            val bleL2cap =
+                FakeProvider(
+                    medium = Medium.BLE_L2CAP,
+                    preparedCredentials = UpgradePathCredentials.Generic(Medium.BLE_L2CAP),
+                )
+            val registry =
+                MediumRegistry(
+                    providers = listOf(direct, bleL2cap),
+                    ladder = MediumLadder(listOf(Medium.WIFI_DIRECT, Medium.BLE_L2CAP)),
+                )
+
+            val prepared =
+                registry.prepareBestUpgradeForCurrentTransport(
+                    peerSupported = setOf(Medium.WIFI_DIRECT, Medium.BLE_L2CAP),
+                    currentMedium = Medium.BLE_L2CAP,
+                )
+
+            assertThat(prepared).isNull()
+            assertThat(direct.prepareCalls).isEqualTo(1)
+            assertThat(bleL2cap.prepareCalls).isEqualTo(0)
+        }
 }

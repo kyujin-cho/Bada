@@ -215,6 +215,12 @@ public class MediumRegistry(
                 .intersect(peerSupported)
         if (intersection.isEmpty()) return null
         for (medium in ladderOverride.rungs) {
+            // An "upgrade" has to move off the current transport. Rungs at
+            // or below it — BLE_L2CAP when the bootstrap already is
+            // BLE_L2CAP — cannot improve anything, and offering one makes
+            // the peer try to adopt a second transport for the medium it is
+            // already streaming on.
+            if (medium == currentMedium) break
             if (medium !in intersection) continue
             val provider = providerFor(medium) ?: continue
             if (!provider.isSupported()) continue
