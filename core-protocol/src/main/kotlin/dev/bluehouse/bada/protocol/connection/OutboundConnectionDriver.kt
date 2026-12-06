@@ -1123,13 +1123,23 @@ internal class OutboundConnectionDriver(
                 "Wi-Fi Direct offer before streaming payloads",
         )
         return when (val probe = pollWifiDirectOffer(channel, offerTimeoutMillis)) {
-            UpgradeOfferProbe.None -> {
-                logger(
-                    "medium-upgrade: Wi-Fi Direct upgrade was not offered before payload streaming; " +
-                        "continuing on $currentMedium",
-                )
-                PayloadChannelSelection.Ready(channel, currentMedium, currentWifiFrequencyMhz)
-            }
+            UpgradeOfferProbe.None ->
+                if (upgradeRequired) {
+                    // A BLE bootstrap cannot carry payloads: the peer never
+                    // offered Wi-Fi Direct, so streaming here would write the
+                    // whole file into a link that drops it while we report
+                    // Completed (#347).
+                    PayloadChannelSelection.Failed(
+                        "Wi-Fi Direct upgrade was required before payload streaming, " +
+                            "but the peer did not offer one",
+                    )
+                } else {
+                    logger(
+                        "medium-upgrade: Wi-Fi Direct upgrade was not offered before payload streaming; " +
+                            "continuing on $currentMedium",
+                    )
+                    PayloadChannelSelection.Ready(channel, currentMedium, currentWifiFrequencyMhz)
+                }
             is UpgradeOfferProbe.Other ->
                 if (upgradeRequired) {
                     PayloadChannelSelection.Failed(
