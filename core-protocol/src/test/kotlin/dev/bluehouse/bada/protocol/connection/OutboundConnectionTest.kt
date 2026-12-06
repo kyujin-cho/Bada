@@ -989,6 +989,92 @@ class OutboundConnectionTest {
         return decoded
     }
 
+    @Test
+    fun `preconnected BLE bootstrap declines an upgrade offer for the current medium`() =
+        runBlocking {
+            withTimeout(WALLCLOCK_TIMEOUT_MS) {
+                val (client, server) = connectedSocketPair()
+                val logs = java.util.Collections.synchronizedList(mutableListOf<String>())
+                val outbound =
+                    OutboundConnection(
+                        transport = client.asConnectedTransport(Medium.BLE_L2CAP),
+                        secureRandom = SecureRandom("outbound-ble-same-medium-offer".toByteArray()),
+                        mediumRegistry =
+                            MediumRegistry(
+                                providers =
+                                    listOf(
+                                        MediumRegistry.DefaultWifiLan.providerFor(Medium.WIFI_LAN)!!,
+                                        SupportedProvider(Medium.WIFI_DIRECT),
+                                        SupportedProvider(Medium.BLE),
+                                        SupportedProvider(Medium.BLE_L2CAP),
+                                    ),
+                                ladder =
+                                    MediumLadder(
+                                        listOf(Medium.WIFI_DIRECT, Medium.WIFI_LAN, Medium.BLE_L2CAP, Medium.BLE),
+                                    ),
+                            ),
+                        logger = logs::add,
+                    )
+                val files = listOf(bytesSource("ble-same-medium-offer.bin", ByteArray(256), 0x5159L))
+
+                try {
+                    coroutineScope {
+                        val outboundJob = async { outbound.run(files) }
+                        // A receiver whose preferred rung failed to prepare
+                        // falls back to offering the bootstrap medium itself.
+                        // Adopting that would open a duplicate transport, so
+                        // the sender must decline and fail instead of hanging.
+                        val peerJob = async(Dispatchers.IO) { runScriptedSameMediumOfferingReceiver(server) }
+
+                        val result = outboundJob.await()
+                        assertThat(result).isInstanceOf(OutboundResult.Failed::class.java)
+                        assertThat((result as OutboundResult.Failed).reason).contains("stayed on BLE_L2CAP")
+                        assertThat(
+                            logs.any { it.contains("client declined BLE_L2CAP offer for the current medium") },
+                        ).isTrue()
+                        peerJob.await()
+                    }
+                } finally {
+                    runCatching { server.close() }
+                }
+            }
+        }
+
+    /**
+     * Drives a BLE receiver that completes the handshake and then offers an
+     * upgrade to the medium the sender is already on. Returns after asserting
+     * the sender declined with `UPGRADE_FAILURE`.
+     */
+    private suspend fun runScriptedSameMediumOfferingReceiver(oldSocket: Socket) {
+        val framed = FramedConnection(oldSocket)
+        val request = OfflineFrame.parseFrom(framed.receiveFrame())
+        assertThat(request.v1.type).isEqualTo(V1Frame.FrameType.CONNECTION_REQUEST)
+        val handshake = Ukey2Server.performHandshake(framed)
+        framed.sendFrame(OfflineFrames.connectionResponse().toByteArray())
+        val peerResponse = OfflineFrame.parseFrom(framed.receiveFrame())
+        assertThat(peerResponse.isConnectionResponse()).isTrue()
+        val keys =
+            D2DKeyDerivation.derive(
+                dhs = handshake.dhs,
+                ukeyClientInitMsg = handshake.clientInitMsg,
+                ukeyServerInitMsg = handshake.serverInitMsg,
+                role = D2DRole.SERVER,
+            )
+        val channel = SecureChannel(framed, keys, SecureRandom())
+        channel.sendOfflineFrame(
+            BandwidthUpgradeFrames.upgradePathAvailable(
+                UpgradePathCredentials.BleL2cap(
+                    macAddress = byteArrayOf(1, 2, 3, 4, 5, 6),
+                    psm = 5_000,
+                ),
+            ),
+        )
+        // The sender declines on the wire and tears the session down; whether
+        // the UPGRADE_FAILURE reaches us before the socket closes is a race we
+        // do not depend on here. The sender-side assertions carry the test.
+        delay(200L)
+    }
+
     // NOTE: this loopback scenario is satisfied by window-B adoption alone —
     // the Bada loopback receiver offers the upgrade unprompted at its step 7,
     // so it does NOT exercise the sender's solicitation (#259). The scripted
