@@ -31,6 +31,8 @@ import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.util.Collections
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 @Timeout(value = 30, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class DualChannelFrameReaderTest {
@@ -204,6 +206,71 @@ class DualChannelFrameReaderTest {
                 .isEqualTo(keepAliveFrame(ack = false))
         }
 
+    /**
+     * The post-upgrade drain restarts its idle count on every read, so a
+     * peer that keeps writing faster than the idle window used to keep it
+     * reading (and buffering) forever. It now stops at its overall bound,
+     * hands over every frame it read in order, and leaves the rest on the
+     * socket for the next reader, which picks it up in sequence.
+     */
+    @Test
+    fun `drain stops at its bound while the peer keeps writing`() =
+        runBlocking {
+            val (_, oldServerSocket) = connectedSocketPair()
+            val (newClientSocket, newServerSocket) = connectedSocketPair()
+            val oldServer =
+                SecureChannel(
+                    FramedConnection(oldServerSocket),
+                    freshSessionKeys(D2DRole.SERVER),
+                    SecureRandom(),
+                )
+            val newServer = oldServer.withTransport(FramedConnection(newServerSocket))
+            val reader =
+                BandwidthUpgradeOrchestrator.DualChannelFrameReader(
+                    oldChannel = oldServer,
+                    newChannel = newServer,
+                    logger = {},
+                )
+            val newClient = FramedConnection(newClientSocket)
+            val stopWriting = AtomicBoolean(false)
+            val sent = AtomicInteger(0)
+
+            coroutineScope {
+                val writer =
+                    async(Dispatchers.IO) {
+                        val writerDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WRITER_MAX_MILLIS)
+                        while (!stopWriting.get() && System.nanoTime() < writerDeadline) {
+                            newClient.sendSequencedFrame(
+                                sequenceNumber = sent.get() + 1,
+                                frame = keepAliveFrame(ack = false),
+                            )
+                            sent.incrementAndGet()
+                            delay(WRITER_INTERVAL_MILLIS)
+                        }
+                    }
+                val drained = mutableListOf<OfflineFrame>()
+                val startedAt = System.nanoTime()
+                reader.drainAvailableFrames(
+                    stage = "bounded drain test",
+                    applicationFrames = drained,
+                    maxMillis = DRAIN_BOUND_MILLIS,
+                )
+                val elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
+                stopWriting.set(true)
+                writer.await()
+
+                assertThat(elapsedMillis).isLessThan(DRAIN_BOUND_MILLIS + DRAIN_BOUND_SLACK_MILLIS)
+                assertThat(drained).isNotEmpty()
+                assertThat(oldServer.nextReceiveSequenceNumber).isEqualTo(drained.size.toLong())
+
+                // Every frame the drain left on the socket is still readable in sequence.
+                repeat(sent.get() - drained.size) {
+                    assertThat(newServer.receiveOfflineFrame()).isEqualTo(keepAliveFrame(ack = false))
+                }
+                assertThat(oldServer.nextReceiveSequenceNumber).isEqualTo(sent.get().toLong())
+            }
+        }
+
     private suspend fun waitForBufferedInput(channel: SecureChannel) {
         repeat(LOG_WAIT_ATTEMPTS) {
             if (channel.hasBufferedInput()) return
@@ -283,5 +350,9 @@ class DualChannelFrameReaderTest {
         const val STRADDLE_WINDOW_MILLIS = 200L
         const val STRADDLE_OVERSHOOT_MILLIS = 500L
         const val GAP_FRAME_COUNT = 50
+        const val DRAIN_BOUND_MILLIS = 500L
+        const val DRAIN_BOUND_SLACK_MILLIS = 1_500L
+        const val WRITER_INTERVAL_MILLIS = 20L
+        const val WRITER_MAX_MILLIS = 10_000L
     }
 }

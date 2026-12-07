@@ -641,7 +641,11 @@ private class BleWeaveGattSession(
             is WeavePacket.ConnectionRequest -> handleConnectionRequest(packet)
             is WeavePacket.ConnectionConfirm -> Unit
             is WeavePacket.Data -> handleDataPacket(packet)
-            is WeavePacket.ConnectionClose -> close()
+            is WeavePacket.ConnectionClose -> {
+                // Diagnostic (#355): mark a peer-initiated Weave close.
+                Log.w(BleGattInitialControlServer.TAG, "peer sent Weave ConnectionClose device=${device.safeAddress()}")
+                close()
+            }
             null -> Log.w(BleGattInitialControlServer.TAG, "invalid Weave packet ${packetBytes.toHex()}")
         }
     }
@@ -1011,6 +1015,9 @@ private class RawBleVirtualTransport(
     override fun close() {
         if (closed) return
         closed = true
+        // Diagnostic (#355): a raw-stream close puts nothing on the BLE link
+        // and leaves the physical connection up.
+        Log.w(tag, "raw BLE virtual transport closed; nothing sent, physical link left open")
         runCatching { inputWriter.close() }
         runCatching { input.close() }
     }
@@ -1083,6 +1090,8 @@ private class MultiplexVirtualTransport(
     override fun close() {
         if (closed) return
         closed = true
+        // Diagnostic (#355): this close puts a multiplex DISCONNECTION on the
+        // BLE link; the physical connection itself stays up.
         runCatching {
             sendPhysical(
                 NearbyMultiplexFrames.encodeLengthPrefixed(
@@ -1092,6 +1101,10 @@ private class MultiplexVirtualTransport(
                     ),
                 ),
             )
+        }.onSuccess {
+            Log.w(tag, "multiplex BLE virtual transport closed; sent multiplex DISCONNECTION, physical link left open")
+        }.onFailure {
+            Log.w(tag, "multiplex BLE virtual transport closed; multiplex DISCONNECTION failed", it)
         }
         runCatching { inputWriter.close() }
         runCatching { input.close() }

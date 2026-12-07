@@ -571,7 +571,21 @@ internal object BandwidthUpgradeOrchestrator {
                 "medium-upgrade: server treating peer LAST_WRITE as sufficient; peer SAFE_TO_CLOSE omitted"
             },
         )
-        if (!consumedPeerSafe) {
+        if (consumedPeerSafe) {
+            // The pass that read the peer's SAFE_TO_CLOSE off the prior
+            // channel may also have read the peer's next frame off the
+            // upgraded channel, with the following sequence number. That
+            // frame sits in the reader, already decoded; the reader is
+            // dropped after this, so it must be handed on here or the next
+            // read on the upgraded channel fails with "expected N, got N+1"
+            // (#355). Nothing more is read off either socket: the prior
+            // channel now carries only the peer's raw Disconnection, which
+            // closePriorChannelAfterUpgrade drains.
+            reader.takeDeliverableFrames(
+                stage = "server post-peer-safe-to-close",
+                applicationFrames = bufferedFrames,
+            )
+        } else {
             reader.drainAvailableFrames(
                 stage = "server post-safe-to-close",
                 applicationFrames = bufferedFrames,
@@ -708,31 +722,47 @@ internal object BandwidthUpgradeOrchestrator {
                     )
                 }
             drainRawPriorChannelDisconnect(oldChannel, logger)
+        } else {
+            logger("medium-upgrade: closing prior channel without a raw Disconnection (no peer SAFE_TO_CLOSE)")
         }
+        // Diagnostic (#355): the prior channel's transport decides what
+        // this close puts on the wire (for a BLE bootstrap see the
+        // transport's own log tag), so mark the point in this log.
         runCatching { oldChannel.close() }
+            .onSuccess { logger("medium-upgrade: closed prior channel") }
+            .onFailure {
+                logger("medium-upgrade: prior channel close threw: " + (it.message ?: it::class.simpleName))
+            }
     }
 
     private suspend fun drainRawPriorChannelDisconnect(
         oldChannel: SecureChannel,
         logger: (String) -> Unit,
     ) {
-        withTimeoutOrNull(PRIOR_CHANNEL_DISCONNECT_DRAIN_MILLIS) {
-            while (true) {
-                if (oldChannel.hasBufferedInput()) {
-                    runCatching { oldChannel.receiveRawOfflineFrame() }
-                        .onSuccess {
-                            logger("medium-upgrade: drained raw prior-channel frame after safe-to-close")
-                        }.onFailure {
-                            logger(
-                                "medium-upgrade: ignored prior-channel close drain failure: " +
-                                    (it.message ?: it::class.simpleName),
-                            )
-                        }
-                    return@withTimeoutOrNull
-                }
-                delay(DUAL_CHANNEL_POLL_DELAY_MILLIS)
-            }
+        val sawInput =
+            awaitBufferedInput(
+                PRIOR_CHANNEL_DISCONNECT_DRAIN_MILLIS,
+                DUAL_CHANNEL_POLL_DELAY_MILLIS,
+                oldChannel::hasBufferedInput,
+            )
+        if (!sawInput) {
+            // Diagnostic (#355): the peer had not answered on the prior
+            // channel by the time it is closed.
+            logger(
+                "medium-upgrade: no prior-channel frame within ${PRIOR_CHANNEL_DISCONNECT_DRAIN_MILLIS}ms " +
+                    "after the raw Disconnection",
+            )
+            return
         }
+        runCatching { oldChannel.receiveRawOfflineFrame() }
+            .onSuccess {
+                logger("medium-upgrade: drained raw prior-channel ${it.describeFrameType()} after safe-to-close")
+            }.onFailure {
+                logger(
+                    "medium-upgrade: ignored prior-channel close drain failure: " +
+                        (it.message ?: it::class.simpleName),
+                )
+            }
     }
 
     private fun checkUpgradeEvent(
@@ -840,12 +870,32 @@ internal object BandwidthUpgradeOrchestrator {
             }
         }
 
+        /**
+         * Reads both channels until they stay idle for
+         * [DUAL_CHANNEL_DRAIN_IDLE_ATTEMPTS] polls, moving every frame that
+         * becomes deliverable into [applicationFrames].
+         *
+         * The idle counter restarts on every read, so a peer that keeps
+         * writing would keep this loop reading forever and buffer its whole
+         * stream in memory. [maxMillis] bounds the drain as a whole: once it
+         * passes, the frames already read and deliverable are handed over
+         * and the rest stays on the sockets for the caller's receive loop.
+         * The deadline is checked only between read passes, so no frame is
+         * cut off mid-read.
+         */
         suspend fun drainAvailableFrames(
             stage: String,
             applicationFrames: MutableList<OfflineFrame>,
+            maxMillis: Long = DUAL_CHANNEL_DRAIN_MAX_MILLIS,
         ) {
+            val deadline = TimeSource.Monotonic.markNow() + maxMillis.milliseconds
             var idleAttempts = 0
             while (idleAttempts < DUAL_CHANNEL_DRAIN_IDLE_ATTEMPTS) {
+                if (deadline.hasPassedNow()) {
+                    logger("medium-upgrade: drain during $stage reached its ${maxMillis}ms bound")
+                    takeDeliverableFrames(stage = stage, applicationFrames = applicationFrames)
+                    return
+                }
                 val delivered = deliverNextPendingFrame()
                 if (delivered != null) {
                     logger("medium-upgrade: buffered ${delivered.describeFrameType()} during $stage")
@@ -868,6 +918,7 @@ internal object BandwidthUpgradeOrchestrator {
                     delay(DUAL_CHANNEL_POLL_DELAY_MILLIS)
                 }
             }
+            logUndeliverableFrames(stage)
         }
 
         /**
@@ -881,10 +932,27 @@ internal object BandwidthUpgradeOrchestrator {
             applicationFrames: MutableList<OfflineFrame>,
         ) {
             while (true) {
-                val delivered = deliverNextPendingFrame() ?: return
+                val delivered = deliverNextPendingFrame() ?: break
                 logger("medium-upgrade: buffered ${delivered.describeFrameType()} during $stage")
                 applicationFrames += delivered
             }
+            logUndeliverableFrames(stage)
+        }
+
+        /**
+         * Diagnostic only (#355): frames still queued here are lost when
+         * the reader is dropped. Logging their sequence numbers and sources
+         * makes a later sequence-number mismatch traceable to this point.
+         */
+        private fun logUndeliverableFrames(stage: String) {
+            if (pendingFrames.isEmpty() && plaintextUpgradedFrames.isEmpty()) return
+            val sequenced =
+                pendingFrames.entries.joinToString { (sequence, read) -> "seq=$sequence from ${read.source.name}" }
+            logger(
+                "medium-upgrade: ${pendingFrames.size + plaintextUpgradedFrames.size} undeliverable frame(s) " +
+                    "left in reader during $stage; next expected seq=$nextSequenceNumber; " +
+                    "pending=[$sequenced] plaintext=${plaintextUpgradedFrames.size}",
+            )
         }
 
         private suspend fun readFrom(source: FrameSource) {
@@ -957,6 +1025,7 @@ internal object BandwidthUpgradeOrchestrator {
     private const val SERVER_PEER_SAFE_DRAIN_MILLIS: Long = 500L
     private const val PRIOR_CHANNEL_DISCONNECT_DRAIN_MILLIS: Long = 200L
     private const val DUAL_CHANNEL_DRAIN_IDLE_ATTEMPTS: Int = 25
+    private const val DUAL_CHANNEL_DRAIN_MAX_MILLIS: Long = 1_000L
     private const val DUAL_CHANNEL_POLL_DELAY_MILLIS: Long = 10L
 }
 
