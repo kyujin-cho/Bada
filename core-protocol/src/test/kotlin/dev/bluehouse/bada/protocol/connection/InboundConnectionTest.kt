@@ -24,6 +24,7 @@ import dev.bluehouse.bada.protocol.medium.MediumProvider
 import dev.bluehouse.bada.protocol.medium.MediumRegistry
 import dev.bluehouse.bada.protocol.medium.UpgradePathCredentials
 import dev.bluehouse.bada.protocol.medium.UpgradedTransport
+import dev.bluehouse.bada.protocol.medium.asFramedConnection
 import dev.bluehouse.bada.protocol.payload.FileDestinationFactory
 import dev.bluehouse.bada.protocol.payload.PayloadAssembler
 import dev.bluehouse.bada.protocol.payload.PayloadEvent
@@ -34,6 +35,7 @@ import dev.bluehouse.bada.protocol.sharing.SharingFrames
 import dev.bluehouse.bada.protocol.sharing.SharingFsmEffect
 import dev.bluehouse.bada.protocol.sharing.SharingFsmEvent
 import dev.bluehouse.bada.protocol.transport.FramedConnection
+import dev.bluehouse.bada.protocol.transport.asConnectedTransport
 import dev.bluehouse.bada.protocol.ukey2.Ukey2Client
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -1237,6 +1239,83 @@ class InboundConnectionTest {
             }
         }
 
+    @Test
+    fun `peer UPGRADE_FAILURE after the intro ack keeps the BLE_L2CAP channel and completes the transfer`() =
+        runBlocking {
+            withTimeout(PENDING_UPGRADE_WALLCLOCK_MS) {
+                val (clientSocket, serverSocket) = connectedSocketPair()
+                val factory = InMemoryFactory()
+                // #354 field order on a BLE_L2CAP bootstrap: the sender
+                // completes the raw CLIENT_INTRODUCTION / ACK on the upgraded
+                // socket, puts its opening sharing frame on the prior channel,
+                // then reports UPGRADE_FAILURE there instead of its
+                // LAST_WRITE_TO_PRIOR_CHANNEL and stays on the prior channel.
+                val upgradePair = LoopbackUpgradePair(acceptDelayMillis = 0L)
+                val logs = Collections.synchronizedList(mutableListOf<String>())
+                val inbound =
+                    InboundConnection(
+                        transport = serverSocket.asConnectedTransport(Medium.BLE_L2CAP),
+                        secureRandom = SecureRandom("inbound-354".toByteArray()),
+                        mediumRegistry = upgradeRegistry(upgradePair.serverProvider),
+                        logger = logs::add,
+                    )
+                val fileBytes = ByteArray(7000) { (it * 3 and 0xFF).toByte() }
+                val filePayloadId = 0x3541L
+                val options =
+                    SenderOptions(
+                        advertisedMediums =
+                            listOf(
+                                ConnectionRequestFrame.Medium.BLE_L2CAP,
+                                ConnectionRequestFrame.Medium.WIFI_DIRECT,
+                            ),
+                        failUpgradeAfterIntroAckRegistry = upgradeRegistry(upgradePair.clientProvider),
+                    )
+
+                try {
+                    coroutineScope {
+                        val receiverJob = async { inbound.run(factory) }
+                        launch {
+                            inbound.state.first { it is InboundConnectionState.WaitingForUserConsent }
+                            inbound.submitUserConsent(accepted = true)
+                        }
+                        runSyntheticSender(
+                            socket = clientSocket,
+                            introduction = fileIntroduction(filePayloadId, fileBytes.size),
+                            files = mapOf(filePayloadId to fileBytes),
+                            texts = emptyMap(),
+                            secureRandom = SecureRandom("sender-354".toByteArray()),
+                            options = options,
+                        )
+                        assertThat(receiverJob.await()).isInstanceOf(InboundResult.Completed::class.java)
+                    }
+                } finally {
+                    upgradePair.close()
+                }
+
+                assertThat(factory.output[filePayloadId]?.toByteArray()).isEqualTo(fileBytes)
+                assertThat(inbound.activeMedium.value).isEqualTo(Medium.BLE_L2CAP)
+                assertThat(options.upgradeEvents)
+                    .containsAtLeast(
+                        BandwidthUpgradeNegotiationFrame.EventType.UPGRADE_PATH_AVAILABLE,
+                        BandwidthUpgradeNegotiationFrame.EventType.LAST_WRITE_TO_PRIOR_CHANNEL,
+                    ).inOrder()
+                val joined = logs.joinToString("\n")
+                // The sharing frame read while waiting for LAST_WRITE was
+                // buffered and must reach the FSM after the fallback.
+                assertThat(joined)
+                    .contains(
+                        "medium-upgrade: buffered PAYLOAD_TRANSFER while waiting for " +
+                            "LAST_WRITE_TO_PRIOR_CHANNEL during server peer last-write",
+                    )
+                assertThat(joined)
+                    .contains(
+                        "medium-upgrade: server peer reported UPGRADE_FAILURE for WIFI_DIRECT instead of " +
+                            "LAST_WRITE_TO_PRIOR_CHANNEL; continuing on BLE_L2CAP",
+                    )
+                assertThat(joined).doesNotContain("cannot continue on BLE_L2CAP")
+            }
+        }
+
     /**
      * Pre-connected loopback socket pair standing in for a Wi-Fi Direct
      * link: the server provider hands out its end (after an optional
@@ -1356,6 +1435,14 @@ class InboundConnectionTest {
          * registry's client provider instead of ignoring them.
          */
         val adoptUpgradeRegistry: MediumRegistry? = null,
+        /**
+         * When set, script the #354 field sequence instead of starting the
+         * negotiation right away: wait for the offer, connect through this
+         * registry's client provider, complete the raw CLIENT_INTRODUCTION /
+         * ACK, send the opening sharing frames on the prior channel, then
+         * report `UPGRADE_FAILURE` there and stay on the prior channel.
+         */
+        val failUpgradeAfterIntroAckRegistry: MediumRegistry? = null,
         /**
          * `PayloadHeader.file_name` the sender puts on each FILE
          * payload's frames. ChromeOS sends `""` here (#325); `null`
@@ -1512,8 +1599,15 @@ class InboundConnectionTest {
         // let a receiver-side upgrade window close before negotiating.
         if (options.negotiationDelayMillis > 0L) delay(options.negotiationDelayMillis)
 
-        // Push the FSM's initial PKE.
-        applySenderEffects(wire.channel, fsm.start(), secureRandom)
+        val failAfterAckRegistry = options.failUpgradeAfterIntroAckRegistry
+        if (failAfterAckRegistry == null) {
+            // Push the FSM's initial PKE.
+            applySenderEffects(wire.channel, fsm.start(), secureRandom)
+        } else {
+            failUpgradeAfterIntroAck(wire.channel, failAfterAckRegistry, options) {
+                applySenderEffects(wire.channel, fsm.start(), secureRandom)
+            }
+        }
 
         // Drive the FSM through to SendingPayloads or a terminal state.
         // We treat the loop body as "process one frame" and use a flag
@@ -1585,6 +1679,36 @@ class InboundConnectionTest {
             // to consume it.
         }
         return true
+    }
+
+    /**
+     * The sender half of #354: take the receiver's offer up to the raw
+     * CLIENT_INTRODUCTION_ACK on the upgraded socket, then send the opening
+     * sharing frames ([startNegotiation]) followed by `UPGRADE_FAILURE` on
+     * the prior [channel] and drop the upgraded socket, as a stock GMS
+     * sender does when its own write to the new socket fails.
+     */
+    private suspend fun failUpgradeAfterIntroAck(
+        channel: SecureChannel,
+        registry: MediumRegistry,
+        options: SenderOptions,
+        startNegotiation: suspend () -> Unit,
+    ) {
+        val offer = channel.receiveOfflineFrame()
+        val negotiation = offer.v1.bandwidthUpgradeNegotiation
+        assertThat(negotiation.eventType)
+            .isEqualTo(BandwidthUpgradeNegotiationFrame.EventType.UPGRADE_PATH_AVAILABLE)
+        options.upgradeEvents += negotiation.eventType
+        val credentials = BandwidthUpgradeFrames.decodeCredentials(negotiation.upgradePathInfo)!!
+        val upgraded = registry.providerFor(credentials.medium)!!.adoptUpgrade(credentials)!!
+        val upgradedFramed = upgraded.asFramedConnection()
+        upgradedFramed.sendFrame(BandwidthUpgradeFrames.clientIntroduction("ABCD").toByteArray())
+        val ack = OfflineFrame.parseFrom(upgradedFramed.receiveFrame())
+        assertThat(ack.v1.bandwidthUpgradeNegotiation.eventType)
+            .isEqualTo(BandwidthUpgradeNegotiationFrame.EventType.CLIENT_INTRODUCTION_ACK)
+        startNegotiation()
+        channel.sendOfflineFrame(BandwidthUpgradeFrames.upgradeFailure(credentials.medium))
+        upgraded.close()
     }
 
     private suspend fun applySenderEffects(
