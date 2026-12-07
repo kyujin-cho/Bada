@@ -24,10 +24,13 @@ import dev.bluehouse.bada.protocol.transport.FramedConnection
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -199,6 +202,104 @@ class BandwidthUpgradeOrchestratorTest {
 
                     assertThat(server.await().medium).isEqualTo(Medium.WIFI_DIRECT)
                     client.await()
+                }
+
+                assertThat(logs.joinToString("\n")).contains("server consumed peer SAFE_TO_CLOSE on prior channel")
+            }
+        }
+
+    /**
+     * Issue #355 (shape B): the reader pass that picks up the peer's
+     * SAFE_TO_CLOSE on the prior channel can also pick up the peer's next
+     * frame on the upgraded channel, which carries the next sequence
+     * number. That frame must reach the caller; dropping it with the
+     * reader fails the next upgraded-channel read with
+     * "expected N, got N+1". The peer's SAFE_TO_CLOSE is held back on the
+     * wire until the upgraded frame is readable, so both are in the reader
+     * before SAFE_TO_CLOSE is delivered, every run.
+     */
+    @Test
+    fun `server hands on an upgraded frame read together with the peer safe-to-close`() =
+        runBlocking {
+            withTimeout(WALLCLOCK_TIMEOUT_MILLIS) {
+                val (oldClientSocket, oldServerSocket) = connectedSocketPair()
+                val (newClientSocket, newServerSocket) = connectedSocketPair()
+                val heldPriorOutput = HoldableOutputStream(oldClientSocket.getOutputStream())
+                val oldClientChannel =
+                    SecureChannel(
+                        FramedConnection(
+                            input = oldClientSocket.getInputStream(),
+                            output = heldPriorOutput,
+                            closeAction = { oldClientSocket.close() },
+                        ),
+                        freshSessionKeys(D2DRole.CLIENT),
+                        SecureRandom(),
+                    )
+                val oldServerChannel =
+                    SecureChannel(
+                        FramedConnection(oldServerSocket),
+                        freshSessionKeys(D2DRole.SERVER),
+                        SecureRandom(),
+                    )
+                val newClientFramed = FramedConnection(newClientSocket)
+                val registry =
+                    MediumRegistry(
+                        providers = listOf(serverProvider(newServerSocket)),
+                        ladder = MediumLadder(listOf(Medium.WIFI_DIRECT)),
+                    )
+                val logs = Collections.synchronizedList(mutableListOf<String>())
+                val upgradedFrame = keepAliveFrame(ack = false)
+                val laterFrame = keepAliveFrame(ack = true)
+
+                coroutineScope {
+                    val server =
+                        async {
+                            BandwidthUpgradeOrchestrator.runServerUpgradeIfAvailable(
+                                oldChannel = oldServerChannel,
+                                currentMedium = Medium.BLE_L2CAP,
+                                mediumRegistry = registry,
+                                peerSupportedMediums = setOf(Medium.WIFI_DIRECT),
+                                peerEndpointId = ENDPOINT_ID,
+                                logger = logs::add,
+                            )
+                        }
+                    val client =
+                        async {
+                            oldClientChannel
+                                .receiveOfflineFrame()
+                                .assertUpgradeEvent(BandwidthUpgradeNegotiationFrame.EventType.UPGRADE_PATH_AVAILABLE)
+                            newClientFramed.sendFrame(
+                                BandwidthUpgradeFrames
+                                    .clientIntroduction(ENDPOINT_ID)
+                                    .toByteArray(),
+                            )
+                            newClientFramed
+                                .receiveRawOfflineFrame()
+                                .assertUpgradeEvent(
+                                    BandwidthUpgradeNegotiationFrame.EventType.CLIENT_INTRODUCTION_ACK,
+                                )
+                            val newClientChannel = oldClientChannel.withTransport(newClientFramed)
+                            oldClientChannel.exchangeLastWriteAndAwaitServerSafeToClose()
+                            // SAFE_TO_CLOSE takes sequence N, the upgraded
+                            // frame N+1; only the upgraded one reaches the
+                            // wire until the server has read it.
+                            heldPriorOutput.hold()
+                            oldClientChannel.sendOfflineFrame(BandwidthUpgradeFrames.safeToClosePriorChannel())
+                            newClientChannel.sendOfflineFrame(upgradedFrame)
+                            waitForLog(logs, "from upgraded")
+                            heldPriorOutput.release()
+                            newClientChannel
+                        }
+
+                    val activeTransport = server.await()
+                    val newClientChannel = client.await()
+
+                    assertThat(activeTransport.medium).isEqualTo(Medium.WIFI_DIRECT)
+                    assertThat(activeTransport.bufferedFrames).containsExactly(upgradedFrame)
+
+                    // The session continues on the upgraded channel in sequence.
+                    newClientChannel.sendOfflineFrame(laterFrame)
+                    assertThat(activeTransport.channel.receiveOfflineFrame()).isEqualTo(laterFrame)
                 }
 
                 assertThat(logs.joinToString("\n")).contains("server consumed peer SAFE_TO_CLOSE on prior channel")
@@ -778,6 +879,72 @@ class BandwidthUpgradeOrchestratorTest {
         }
     }
 
+    /**
+     * Forwards writes to [delegate] except while held: then they are kept
+     * back, in order, until [release]. Lets a test put a later write on the
+     * wire before an earlier one on another socket.
+     */
+    private class HoldableOutputStream(
+        private val delegate: OutputStream,
+    ) : OutputStream() {
+        private val held = ByteArrayOutputStream()
+        private var holding = false
+
+        @Synchronized
+        fun hold() {
+            holding = true
+        }
+
+        @Synchronized
+        fun release() {
+            holding = false
+            delegate.write(held.toByteArray())
+            delegate.flush()
+            held.reset()
+        }
+
+        @Synchronized
+        override fun write(b: Int) {
+            if (holding) held.write(b) else delegate.write(b)
+        }
+
+        @Synchronized
+        override fun write(
+            b: ByteArray,
+            off: Int,
+            len: Int,
+        ) {
+            if (holding) held.write(b, off, len) else delegate.write(b, off, len)
+        }
+
+        @Synchronized
+        override fun flush() {
+            if (!holding) delegate.flush()
+        }
+
+        override fun close() {
+            delegate.close()
+        }
+    }
+
+    /** Client half of the prior-channel close up to the server's SAFE_TO_CLOSE. */
+    private suspend fun SecureChannel.exchangeLastWriteAndAwaitServerSafeToClose() {
+        sendOfflineFrame(BandwidthUpgradeFrames.lastWriteToPriorChannel())
+        receiveOfflineFrame().assertUpgradeEvent(BandwidthUpgradeNegotiationFrame.EventType.LAST_WRITE_TO_PRIOR_CHANNEL)
+        receiveOfflineFrame().assertUpgradeEvent(BandwidthUpgradeNegotiationFrame.EventType.SAFE_TO_CLOSE_PRIOR_CHANNEL)
+    }
+
+    private suspend fun waitForLog(
+        logs: List<String>,
+        needle: String,
+    ) {
+        repeat(LOG_WAIT_ATTEMPTS) {
+            if (synchronized(logs) { logs.any { it.contains(needle) } }) return
+            delay(LOG_WAIT_DELAY_MILLIS)
+        }
+        error("Timed out waiting for log containing '$needle'; logs=$logs")
+    }
+
     private fun clientProvider(socket: Socket): MediumProvider =
         object : MediumProvider {
             override val medium: Medium = Medium.WIFI_DIRECT
@@ -849,6 +1016,8 @@ class BandwidthUpgradeOrchestratorTest {
         const val ENDPOINT_ID = "ABCD"
         const val WALLCLOCK_TIMEOUT_MILLIS = 7_000L
         const val SHORT_ACCEPT_TIMEOUT_MILLIS = 300L
+        const val LOG_WAIT_ATTEMPTS = 200
+        const val LOG_WAIT_DELAY_MILLIS = 10L
 
         /** Bytes that do not decode as a SecureMessage: a broken upgraded channel. */
         val GARBAGE_FRAME = byteArrayOf(0x7F, 0x00, 0x13, 0x37)

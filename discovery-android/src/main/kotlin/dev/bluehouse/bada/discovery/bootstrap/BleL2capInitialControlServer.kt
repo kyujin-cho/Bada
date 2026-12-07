@@ -37,6 +37,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.SequenceInputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -54,6 +55,10 @@ public class BleL2capInitialControlServer internal constructor(
 
     private val active: AtomicReference<ActiveState?> = AtomicReference(null)
     private val lifecycleLock: Any = Any()
+
+    // Diagnostic only (#355): accepted channels that are still open, so a
+    // listener stop during a live session shows up in the log.
+    private val openTransports: MutableSet<BleL2capInitialTransport> = ConcurrentHashMap.newKeySet()
 
     override val isActive: Boolean
         get() = active.get() != null
@@ -99,6 +104,11 @@ public class BleL2capInitialControlServer internal constructor(
     private fun stopLocked() {
         val state = active.getAndSet(null) ?: return
         BleDctPsmHolder.clear(state.psm)
+        Log.w(
+            TAG,
+            "stopping BLE L2CAP listener psm=${state.psm}; accepted channels still open=${openTransports.size} " +
+                "(the listener stop does not close them)",
+        )
         runCatching { state.listener.close() }
         state.scope.cancel()
     }
@@ -146,11 +156,18 @@ public class BleL2capInitialControlServer internal constructor(
                 channel.close()
                 return
             }
-            BleL2capInitialTransport(
-                channel = channel,
-                initialBytes = initialBytes,
-                acceptTransport = acceptTransport,
-            ).start()
+            val transport =
+                BleL2capInitialTransport(
+                    channel = channel,
+                    initialBytes = initialBytes,
+                    acceptTransport = acceptTransport,
+                    onClosed = { openTransports.remove(it) },
+                )
+            openTransports.add(transport)
+            runCatching { transport.start() }.onFailure {
+                openTransports.remove(transport)
+                throw it
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "BLE L2CAP channel setup failed", t)
             channel.close()
@@ -239,6 +256,7 @@ private class BleL2capInitialTransport(
     private val channel: L2capChannel,
     initialBytes: ByteArray,
     acceptTransport: (ConnectedTransport) -> Unit,
+    private val onClosed: (BleL2capInitialTransport) -> Unit = {},
 ) {
     private val sourceInput: InputStream =
         if (initialBytes.isEmpty()) {
@@ -265,21 +283,30 @@ private class BleL2capInitialTransport(
         }
     }
 
-    fun close() {
+    /**
+     * Closes the physical L2CAP channel. The virtual transport handed to the
+     * connection layer closing does NOT come through here: the link stays
+     * up until the peer ends it or this server rejects its input. [reason]
+     * is logged so a peer-reported L2CAP failure can be lined up with the
+     * side that ended the link (#355).
+     */
+    fun close(reason: String) {
         if (closed) return
         closed = true
+        Log.w(BleL2capInitialControlServer.TAG, "closing BLE L2CAP channel: $reason")
         multiplexBridge.close()
         runCatching { channel.close() }
+        onClosed(this)
     }
 
     private fun pumpIncoming() {
         try {
             while (!closed && pumpIncomingPacket()) Unit
-        } catch (_: EOFException) {
-            close()
+        } catch (eof: EOFException) {
+            close("peer ended the stream (${eof.message})")
         } catch (io: IOException) {
             if (!closed) Log.w(BleL2capInitialControlServer.TAG, "BLE L2CAP input pump failed", io)
-            close()
+            close("input pump failed: ${io.message ?: io::class.simpleName}")
         }
     }
 
@@ -288,7 +315,7 @@ private class BleL2capInitialTransport(
         val packetLength = packetLengthPrefix.decodeLength()
         return if (packetLength <= 0 || packetLength >= FramedConnection.SANE_FRAME_LENGTH) {
             Log.w(BleL2capInitialControlServer.TAG, "invalid BLE L2CAP packet length=$packetLength")
-            close()
+            close("invalid packet length=$packetLength")
             false
         } else {
             handleIncomingPacket(sourceInput.readExactly(packetLength))
@@ -299,7 +326,7 @@ private class BleL2capInitialTransport(
         when {
             packet.size < SERVICE_ID_HASH_LEN -> {
                 Log.w(BleL2capInitialControlServer.TAG, "discarded undersized BLE L2CAP packet=${packet.toHex()}")
-                close()
+                close("undersized packet")
                 false
             }
 
@@ -314,7 +341,7 @@ private class BleL2capInitialTransport(
                     "discarded BLE L2CAP packet for unexpected service hash " +
                         "packet=${packet.toHex()}",
                 )
-                close()
+                close("unexpected service hash")
                 false
             }
 
@@ -340,7 +367,8 @@ private class BleL2capInitialTransport(
                     .contentEquals(NearbyServiceId.hashPrefix)
         when {
             isIntroduction -> Log.i(BleL2capInitialControlServer.TAG, "BLE L2CAP socket introduction accepted")
-            control.type == BleFramesProto.SocketControlFrame.ControlFrameType.DISCONNECTION -> close()
+            control.type == BleFramesProto.SocketControlFrame.ControlFrameType.DISCONNECTION ->
+                close("peer sent a BLE socket DISCONNECTION control frame")
             else -> Log.i(BleL2capInitialControlServer.TAG, "BLE L2CAP control frame type=${control.type}")
         }
     }

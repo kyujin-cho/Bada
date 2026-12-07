@@ -641,7 +641,11 @@ private class BleWeaveGattSession(
             is WeavePacket.ConnectionRequest -> handleConnectionRequest(packet)
             is WeavePacket.ConnectionConfirm -> Unit
             is WeavePacket.Data -> handleDataPacket(packet)
-            is WeavePacket.ConnectionClose -> close()
+            is WeavePacket.ConnectionClose -> {
+                // Diagnostic (#355): mark a peer-initiated Weave close.
+                Log.w(BleGattInitialControlServer.TAG, "peer sent Weave ConnectionClose device=${device.safeAddress()}")
+                close()
+            }
             null -> Log.w(BleGattInitialControlServer.TAG, "invalid Weave packet ${packetBytes.toHex()}")
         }
     }
@@ -1011,6 +1015,10 @@ private class RawBleVirtualTransport(
     override fun close() {
         if (closed) return
         closed = true
+        // Diagnostic (#355): a raw-stream close puts nothing on the BLE link.
+        // Whether the physical link closes too is logged by its owner (the
+        // L2CAP channel close reason, or the GATT connection state).
+        Log.w(tag, "raw BLE virtual transport closed; nothing sent on the link")
         runCatching { inputWriter.close() }
         runCatching { input.close() }
     }
@@ -1083,6 +1091,9 @@ private class MultiplexVirtualTransport(
     override fun close() {
         if (closed) return
         closed = true
+        // Diagnostic (#355): this close puts a multiplex DISCONNECTION on the
+        // BLE link. Whether the physical link closes too is logged by its
+        // owner (the L2CAP channel close reason, or the GATT connection state).
         runCatching {
             sendPhysical(
                 NearbyMultiplexFrames.encodeLengthPrefixed(
@@ -1092,6 +1103,10 @@ private class MultiplexVirtualTransport(
                     ),
                 ),
             )
+        }.onSuccess {
+            Log.w(tag, "multiplex BLE virtual transport closed; queued multiplex DISCONNECTION on the link")
+        }.onFailure {
+            Log.w(tag, "multiplex BLE virtual transport closed; multiplex DISCONNECTION failed", it)
         }
         runCatching { inputWriter.close() }
         runCatching { input.close() }
