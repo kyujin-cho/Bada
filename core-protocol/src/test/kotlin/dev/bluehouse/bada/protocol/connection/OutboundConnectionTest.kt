@@ -46,6 +46,7 @@ import org.junit.jupiter.api.Timeout
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -326,6 +327,64 @@ class OutboundConnectionTest {
             closed = true
             inputStream.close()
             outputStream.close()
+        }
+    }
+
+    /**
+     * Receiver-side transport over [socket] that splits ONE outgoing frame
+     * across the sender's offer-probe deadline (#353): write number
+     * [stalledWriteIndex] (1-based; every [FramedConnection.sendFrame] is one
+     * write) puts its first [bytesBeforeStall] bytes on the wire at once,
+     * then holds the rest for [stallMillis]. Every other write goes straight
+     * through. [stalled] reports whether the stall actually happened, so a
+     * test cannot pass because the scripted timing never triggered.
+     */
+    private class StallingWriteTransport(
+        private val socket: Socket,
+        override val medium: Medium,
+        private val stalledWriteIndex: Int,
+        private val bytesBeforeStall: Int,
+        private val stallMillis: Long,
+    ) : ConnectedTransport {
+        @Volatile
+        var stalled: Boolean = false
+            private set
+
+        override val inputStream: InputStream = socket.getInputStream()
+
+        override val outputStream: OutputStream =
+            object : OutputStream() {
+                private val delegate = socket.getOutputStream()
+                private var writes: Int = 0
+
+                override fun write(b: Int) {
+                    delegate.write(b)
+                }
+
+                override fun write(
+                    b: ByteArray,
+                    off: Int,
+                    len: Int,
+                ) {
+                    writes += 1
+                    if (writes != stalledWriteIndex) {
+                        delegate.write(b, off, len)
+                        return
+                    }
+                    delegate.write(b, off, bytesBeforeStall)
+                    delegate.flush()
+                    stalled = true
+                    Thread.sleep(stallMillis)
+                    delegate.write(b, off + bytesBeforeStall, len - bytesBeforeStall)
+                }
+
+                override fun flush() {
+                    delegate.flush()
+                }
+            }
+
+        override fun close() {
+            socket.close()
         }
     }
 
@@ -1475,6 +1534,257 @@ class OutboundConnectionTest {
         channel.sendOfflineFrame(BandwidthUpgradeFrames.safeToClosePriorChannel())
     }
 
+    /**
+     * Issue #353, WIFI_LAN window: the receiver's first secure frame (the
+     * PAIRED_KEY_ENCRYPTION data chunk) starts arriving inside the sender's
+     * 1.5 s post-UKEY2 offer probe but only completes after it. The probe
+     * used to wrap that blocking read in a timeout and drop the decoded
+     * frame; the sender then failed on the orphaned LAST_CHUNK. The frame
+     * must reach the sharing FSM and the transfer must complete.
+     */
+    @Test
+    fun `WIFI_LAN offer probe delivers a sharing frame that straddles its deadline`() =
+        runBlocking {
+            withTimeout(WALLCLOCK_TIMEOUT_MS) {
+                runWifiLanTransferWithStalledFirstSecureFrame(
+                    bytesBeforeStall = FRAME_LENGTH_PREFIX_BYTES,
+                    seed = "wifi-lan-probe-straddle",
+                )
+            }
+        }
+
+    /**
+     * Issue #353, WIFI_LAN window: a first secure frame that arrives only
+     * after the probe deadline must stay on the wire for the receive loop
+     * instead of being consumed by a read the probe already gave up on.
+     */
+    @Test
+    fun `WIFI_LAN offer probe leaves a sharing frame that lands after its deadline for the receive loop`() =
+        runBlocking {
+            withTimeout(WALLCLOCK_TIMEOUT_MS) {
+                runWifiLanTransferWithStalledFirstSecureFrame(
+                    bytesBeforeStall = 0,
+                    seed = "wifi-lan-probe-late",
+                )
+            }
+        }
+
+    private suspend fun runWifiLanTransferWithStalledFirstSecureFrame(
+        bytesBeforeStall: Int,
+        seed: String,
+    ) {
+        val (port, accept) = listenAndAcceptInBackground()
+        val factory = InMemoryFactory()
+        val outbound =
+            OutboundConnection(
+                targetAddress = InetAddress.getLoopbackAddress(),
+                port = port,
+                secureRandom = SecureRandom("outbound-$seed".toByteArray()),
+            )
+        val fileBytes = ByteArray(3000) { (it * 7).toByte() }
+        val payloadId = 0x5353L
+        val files = listOf(bytesSource("probe-deadline.bin", fileBytes, payloadId))
+
+        coroutineScope {
+            val outboundJob = async { outbound.run(files) }
+            // Receiver writes: 1 = UKEY2 ServerInit, 2 = ConnectionResponse,
+            // 3 = first SecureMessage frame, sent while the sender's probe
+            // is waiting. Hold its tail until well past the probe deadline.
+            val receiverTransport =
+                StallingWriteTransport(
+                    socket = accept(),
+                    medium = Medium.WIFI_LAN,
+                    stalledWriteIndex = FIRST_SECURE_FRAME_WRITE_INDEX,
+                    bytesBeforeStall = bytesBeforeStall,
+                    stallMillis = BandwidthUpgradeOrchestrator.OFFER_WAIT_TIMEOUT_MILLIS + PROBE_DEADLINE_OVERSHOOT_MS,
+                )
+            val inbound =
+                InboundConnection(
+                    transport = receiverTransport,
+                    secureRandom = SecureRandom("inbound-$seed".toByteArray()),
+                )
+            launch {
+                inbound.state.first { it is InboundConnectionState.WaitingForUserConsent }
+                inbound.submitUserConsent(accepted = true)
+            }
+
+            val inboundResult = inbound.run(factory)
+            val outboundResult = outboundJob.await()
+
+            assertThat(receiverTransport.stalled).isTrue()
+            assertThat(outboundResult).isEqualTo(OutboundResult.Completed)
+            assertThat(inboundResult).isInstanceOf(InboundResult.Completed::class.java)
+        }
+        assertThat(factory.output[payloadId]?.toByteArray()).isEqualTo(fileBytes)
+    }
+
+    /**
+     * Issue #353, BLE window: the receiver's post-UKEY2
+     * `UPGRADE_PATH_AVAILABLE(WIFI_DIRECT)` starts arriving inside the
+     * sender's 3 s BLE offer probe and completes after it. The probe used to
+     * drop it, so the sender never adopted the offer and failed with
+     * "the peer did not offer one". It must be adopted and the transfer
+     * must complete over Wi-Fi Direct.
+     */
+    @Test
+    fun `BLE offer probe adopts a Wi-Fi Direct offer that straddles its deadline`() =
+        runBlocking {
+            withTimeout(WALLCLOCK_TIMEOUT_MS) {
+                val (client, server) = connectedSocketPair()
+                val factory = InMemoryFactory()
+                val directUpgradePair = LoopbackUpgradePair(Medium.WIFI_DIRECT)
+                val logs = java.util.Collections.synchronizedList(mutableListOf<String>())
+                val ladder = MediumLadder(listOf(Medium.WIFI_DIRECT, Medium.WIFI_LAN, Medium.BLE))
+                val outbound =
+                    OutboundConnection(
+                        transport = client.asConnectedTransport(Medium.BLE),
+                        secureRandom = SecureRandom("outbound-ble-probe-straddle".toByteArray()),
+                        mediumRegistry =
+                            MediumRegistry(
+                                providers =
+                                    listOf(
+                                        MediumRegistry.DefaultWifiLan.providerFor(Medium.WIFI_LAN)!!,
+                                        directUpgradePair.clientProvider,
+                                        SupportedProvider(Medium.BLE),
+                                    ),
+                                ladder = ladder,
+                            ),
+                        logger = logs::add,
+                    )
+                // Receiver writes: 1 = UKEY2 ServerInit, 2 = ConnectionResponse,
+                // 3 = UPGRADE_PATH_AVAILABLE. The receiver sends nothing
+                // during the sender's pre-UKEY2 probe.
+                val receiverTransport =
+                    StallingWriteTransport(
+                        socket = server,
+                        medium = Medium.BLE,
+                        stalledWriteIndex = FIRST_SECURE_FRAME_WRITE_INDEX,
+                        bytesBeforeStall = FRAME_LENGTH_PREFIX_BYTES,
+                        stallMillis =
+                            OutboundConnectionDriver.BLE_WIFI_DIRECT_UPGRADE_TIMEOUT_MILLIS +
+                                PROBE_DEADLINE_OVERSHOOT_MS,
+                    )
+                val fileBytes = ByteArray(1024) { (it xor 0x35).toByte() }
+                val payloadId = 0x5354L
+                val files = listOf(bytesSource("ble-probe-straddle.bin", fileBytes, payloadId))
+
+                try {
+                    coroutineScope {
+                        val outboundJob = async { outbound.run(files) }
+                        val inbound =
+                            InboundConnection(
+                                transport = receiverTransport,
+                                secureRandom = SecureRandom("inbound-ble-probe-straddle".toByteArray()),
+                                mediumRegistry =
+                                    MediumRegistry(
+                                        providers =
+                                            listOf(
+                                                MediumRegistry.DefaultWifiLan.providerFor(Medium.WIFI_LAN)!!,
+                                                directUpgradePair.serverProvider,
+                                                SupportedProvider(Medium.BLE),
+                                            ),
+                                        ladder = ladder,
+                                    ),
+                            )
+                        launch {
+                            inbound.state.first { it is InboundConnectionState.WaitingForUserConsent }
+                            inbound.submitUserConsent(accepted = true)
+                        }
+
+                        val inboundResult = inbound.run(factory)
+                        val outboundResult = outboundJob.await()
+
+                        assertThat(receiverTransport.stalled).isTrue()
+                        assertThat(outboundResult).isEqualTo(OutboundResult.Completed)
+                        assertThat(inboundResult).isInstanceOf(InboundResult.Completed::class.java)
+                        assertWifiDirectMetadata(outbound, inbound, directUpgradePair.wifiFrequencyMhz)
+                    }
+                    assertThat(factory.output[payloadId]?.toByteArray()).isEqualTo(fileBytes)
+                    assertThat(logs.toList())
+                        .contains("medium-upgrade: no pre-UKEY2 upgrade offer; continuing on BLE")
+                } finally {
+                    directUpgradePair.close()
+                }
+            }
+        }
+
+    /**
+     * Issue #353, pre-UKEY2 window: the same deadline race applies to the
+     * raw 400 ms probe that runs before ClientInit. Its read was gated on
+     * buffered input but still ran under the timeout, so an offer whose
+     * length prefix arrived before the deadline and whose body arrived after
+     * it was dropped. It must be adopted before UKEY2 starts.
+     */
+    @Test
+    fun `pre-UKEY2 offer probe adopts an offer that straddles its deadline`() =
+        runBlocking {
+            withTimeout(WALLCLOCK_TIMEOUT_MS) {
+                val (client, server) = connectedSocketPair()
+                val directUpgradePair = LoopbackUpgradePair(Medium.WIFI_DIRECT)
+                val logs = java.util.Collections.synchronizedList(mutableListOf<String>())
+                val outbound =
+                    OutboundConnection(
+                        transport = client.asConnectedTransport(Medium.BLE),
+                        secureRandom = SecureRandom("outbound-pre-ukey2-straddle".toByteArray()),
+                        mediumRegistry =
+                            MediumRegistry(
+                                providers =
+                                    listOf(
+                                        MediumRegistry.DefaultWifiLan.providerFor(Medium.WIFI_LAN)!!,
+                                        directUpgradePair.clientProvider,
+                                        SupportedProvider(Medium.BLE),
+                                    ),
+                                ladder = MediumLadder(listOf(Medium.WIFI_DIRECT, Medium.WIFI_LAN, Medium.BLE)),
+                            ),
+                        logger = logs::add,
+                    )
+                val oldWire = FramedConnection(server.asConnectedTransport(Medium.BLE))
+
+                try {
+                    coroutineScope {
+                        val outboundJob = async { outbound.run(emptyList()) }
+                        assertThat(OfflineFrame.parseFrom(oldWire.receiveFrame()).isConnectionRequest()).isTrue()
+
+                        val offer =
+                            BandwidthUpgradeFrames
+                                .upgradePathAvailable(UpgradePathCredentials.Generic(Medium.WIFI_DIRECT))
+                                .toByteArray()
+                        val framedOffer = ByteBuffer.allocate(FRAME_LENGTH_PREFIX_BYTES + offer.size)
+                        framedOffer.putInt(offer.size).put(offer)
+                        withContext(Dispatchers.IO) {
+                            val out = server.getOutputStream()
+                            out.write(framedOffer.array(), 0, FRAME_LENGTH_PREFIX_BYTES)
+                            out.flush()
+                            Thread.sleep(
+                                OutboundConnectionDriver.PRE_UKEY2_UPGRADE_OFFER_WAIT_TIMEOUT_MILLIS +
+                                    PROBE_DEADLINE_OVERSHOOT_MS,
+                            )
+                            out.write(framedOffer.array(), FRAME_LENGTH_PREFIX_BYTES, offer.size)
+                            out.flush()
+                        }
+
+                        val upgradedWire = FramedConnection(directUpgradePair.serverProvider.acceptUpgrade()!!)
+                        val clientIntro = OfflineFrame.parseFrom(upgradedWire.receiveFrame())
+                        assertThat(clientIntro.v1.bandwidthUpgradeNegotiation.eventType)
+                            .isEqualTo(BandwidthUpgradeNegotiationFrame.EventType.CLIENT_INTRODUCTION)
+                        upgradedWire.sendFrame(BandwidthUpgradeFrames.clientIntroductionAck().toByteArray())
+                        completeRawPriorChannelClose(oldWire)
+
+                        val ukey2ClientInit = Ukey2Message.parseFrom(upgradedWire.receiveFrame())
+                        assertThat(ukey2ClientInit.messageType).isEqualTo(Ukey2Message.Type.CLIENT_INIT)
+
+                        upgradedWire.close()
+                        assertThat(outboundJob.await()).isInstanceOf(OutboundResult.Failed::class.java)
+                    }
+
+                    assertThat(logs.toList()).contains("medium-upgrade: pre-UKEY2 client completed WIFI_DIRECT")
+                } finally {
+                    runCatching { oldWire.close() }
+                    directUpgradePair.close()
+                }
+            }
+        }
+
     @Test
     fun `preconnected BLE bootstrap times out when pre-UKEY2 peer stays silent`() =
         runBlocking {
@@ -2344,6 +2654,18 @@ class OutboundConnectionTest {
         private const val LONG_WALLCLOCK_TIMEOUT_MS: Long = 60_000L
 
         private const val SHORT_INITIAL_HANDSHAKE_TIMEOUT_MS: Long = 50L
+
+        // Issue #353 deadline-race tests. The receiver's stalled frame starts
+        // at (or just before) the start of the sender's offer probe, so its
+        // tail lands at least this long after the probe deadline. 1 s keeps
+        // the "starts before, completes after" ordering independent of
+        // scheduler jitter on slow CI.
+        private const val PROBE_DEADLINE_OVERSHOOT_MS: Long = 1_000L
+        private const val FRAME_LENGTH_PREFIX_BYTES: Int = 4
+
+        // Receiver-side FramedConnection writes before the first secure
+        // frame: UKEY2 ServerInit (1) and ConnectionResponse (2).
+        private const val FIRST_SECURE_FRAME_WRITE_INDEX: Int = 3
 
         // Consent delay for the no-offer Bluetooth-bootstrap scenario: long
         // enough (>2.5s, with delay()'s at-least semantics) that the 5s

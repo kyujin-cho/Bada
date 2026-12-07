@@ -31,25 +31,20 @@ internal object PreUkey2BandwidthUpgrade {
     suspend fun receiveOfferProbe(
         framedConnection: FramedConnection,
         timeoutMillis: Long,
-    ): UpgradeOfferProbe =
-        withTimeoutOrNull(timeoutMillis) {
-            while (true) {
-                if (framedConnection.hasBufferedInput()) {
-                    val frame = parseRawOfflineFrame(framedConnection, "pre-UKEY2 upgrade probe")
-                    return@withTimeoutOrNull if (
-                        frame.isBandwidthUpgradeEvent(
-                            BandwidthUpgradeNegotiationFrame.EventType.UPGRADE_PATH_AVAILABLE,
-                        )
-                    ) {
-                        UpgradeOfferProbe.Offer(frame)
-                    } else {
-                        UpgradeOfferProbe.Other(frame)
-                    }
-                }
-                delay(POLL_DELAY_MILLIS)
-            }
-            error("unreachable")
-        } ?: UpgradeOfferProbe.None
+    ): UpgradeOfferProbe {
+        // Time-limit only the wait for input, never the read: a frame whose
+        // bytes straddle the deadline would otherwise be decoded into a
+        // cancelled coroutine and dropped (#353).
+        if (!awaitBufferedInput(timeoutMillis, POLL_DELAY_MILLIS, framedConnection::hasBufferedInput)) {
+            return UpgradeOfferProbe.None
+        }
+        val frame = parseRawOfflineFrame(framedConnection, "pre-UKEY2 upgrade probe")
+        return if (frame.isBandwidthUpgradeEvent(BandwidthUpgradeNegotiationFrame.EventType.UPGRADE_PATH_AVAILABLE)) {
+            UpgradeOfferProbe.Offer(frame)
+        } else {
+            UpgradeOfferProbe.Other(frame)
+        }
+    }
 
     @Suppress("ReturnCount")
     suspend fun runClientUpgradeFromOffer(

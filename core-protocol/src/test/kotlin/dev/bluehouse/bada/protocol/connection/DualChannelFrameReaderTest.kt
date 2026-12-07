@@ -15,18 +15,24 @@ import dev.bluehouse.bada.protocol.crypto.D2DSessionKeys
 import dev.bluehouse.bada.protocol.crypto.securemessage.SecureChannel
 import dev.bluehouse.bada.protocol.crypto.securemessage.SecureMessageCodec
 import dev.bluehouse.bada.protocol.transport.FramedConnection
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.util.Collections
+import java.util.concurrent.TimeUnit
 
+@Timeout(value = 30, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class DualChannelFrameReaderTest {
     private val serverSockets = mutableListOf<ServerSocket>()
     private val openedSockets = mutableListOf<Socket>()
@@ -79,6 +85,133 @@ class DualChannelFrameReaderTest {
             assertThat(logs.joinToString("\n")).contains("delivered KEEP_ALIVE seq=2 from upgraded")
         }
 
+    /**
+     * Issue #353: the server's optional SAFE_TO_CLOSE wait is a short window
+     * during which the peer's first application frames arrive. A frame whose
+     * bytes straddle the window's deadline must be returned, not cut off
+     * mid-read and dropped.
+     */
+    @Test
+    fun `timed receive returns a frame that straddles its deadline`() =
+        runBlocking {
+            val (oldClientSocket, oldServerSocket) = connectedSocketPair()
+            val (newClientSocket, newServerSocket) = connectedSocketPair()
+            val oldServer =
+                SecureChannel(
+                    FramedConnection(oldServerSocket),
+                    freshSessionKeys(D2DRole.SERVER),
+                    SecureRandom(),
+                )
+            val newServer = oldServer.withTransport(FramedConnection(newServerSocket))
+            val reader =
+                BandwidthUpgradeOrchestrator.DualChannelFrameReader(
+                    oldChannel = oldServer,
+                    newChannel = newServer,
+                    logger = {},
+                )
+            val frame = keepAliveFrame(ack = false)
+            val sealed = sealSequencedFrame(sequenceNumber = 1, frame = frame)
+            val wire =
+                ByteBuffer
+                    .allocate(LENGTH_PREFIX_BYTES + sealed.size)
+                    .putInt(sealed.size)
+                    .put(sealed)
+                    .array()
+
+            coroutineScope {
+                val timedRead = async { reader.receiveNextFrameWithin(STRADDLE_WINDOW_MILLIS) }
+                withContext(Dispatchers.IO) {
+                    val out = newClientSocket.getOutputStream()
+                    out.write(wire, 0, LENGTH_PREFIX_BYTES)
+                    out.flush()
+                    Thread.sleep(STRADDLE_WINDOW_MILLIS + STRADDLE_OVERSHOOT_MILLIS)
+                    out.write(wire, LENGTH_PREFIX_BYTES, sealed.size)
+                    out.flush()
+                }
+                assertThat(timedRead.await()).isEqualTo(frame)
+            }
+            assertThat(oldServer.nextReceiveSequenceNumber).isEqualTo(1L)
+            runCatching { oldClientSocket.close() }
+        }
+
+    @Test
+    fun `timed receive returns null without consuming anything when the window passes idle`() =
+        runBlocking {
+            val (_, oldServerSocket) = connectedSocketPair()
+            val (newClientSocket, newServerSocket) = connectedSocketPair()
+            val oldServer =
+                SecureChannel(
+                    FramedConnection(oldServerSocket),
+                    freshSessionKeys(D2DRole.SERVER),
+                    SecureRandom(),
+                )
+            val newServer = oldServer.withTransport(FramedConnection(newServerSocket))
+            val reader =
+                BandwidthUpgradeOrchestrator.DualChannelFrameReader(
+                    oldChannel = oldServer,
+                    newChannel = newServer,
+                    logger = {},
+                )
+
+            assertThat(reader.receiveNextFrameWithin(STRADDLE_WINDOW_MILLIS)).isNull()
+
+            val frame = keepAliveFrame(ack = true)
+            FramedConnection(newClientSocket).sendSequencedFrame(sequenceNumber = 1, frame = frame)
+            assertThat(reader.receiveNextFrame("frame after idle window")).isEqualTo(frame)
+        }
+
+    /**
+     * The timed receive bounds its loop, not only its idle waits: a peer
+     * that keeps the socket readable with frames that can never be
+     * delivered (here a sequence gap, seq 1 never arrives) must not keep
+     * the reader decoding past the window. Every frame it did decode stays
+     * queued, so nothing is lost.
+     */
+    @Test
+    fun `timed receive stops at its deadline while undeliverable frames keep arriving`() =
+        runBlocking {
+            val (oldClientSocket, oldServerSocket) = connectedSocketPair()
+            val (newClientSocket, newServerSocket) = connectedSocketPair()
+            val oldServer =
+                SecureChannel(
+                    FramedConnection(oldServerSocket),
+                    freshSessionKeys(D2DRole.SERVER),
+                    SecureRandom(),
+                )
+            val newServer = oldServer.withTransport(FramedConnection(newServerSocket))
+            val logs = Collections.synchronizedList(mutableListOf<String>())
+            val reader =
+                BandwidthUpgradeOrchestrator.DualChannelFrameReader(
+                    oldChannel = oldServer,
+                    newChannel = newServer,
+                    logger = logs::add,
+                )
+            val newClient = FramedConnection(newClientSocket)
+            for (sequenceNumber in 2..GAP_FRAME_COUNT + 1) {
+                newClient.sendSequencedFrame(sequenceNumber = sequenceNumber, frame = keepAliveFrame(ack = false))
+            }
+            waitForBufferedInput(newServer)
+
+            assertThat(reader.receiveNextFrameWithin(timeoutMillis = 0L)).isNull()
+            val decodedBeforeDeadline = logs.count { it.contains("from upgraded") }
+            assertThat(decodedBeforeDeadline).isAtLeast(1)
+            assertThat(decodedBeforeDeadline).isLessThan(GAP_FRAME_COUNT)
+
+            val firstFrame = keepAliveFrame(ack = true)
+            FramedConnection(oldClientSocket).sendSequencedFrame(sequenceNumber = 1, frame = firstFrame)
+            assertThat(reader.receiveNextFrame("frame filling the gap")).isEqualTo(firstFrame)
+            assertThat(reader.receiveNextFrame("first queued frame after the gap"))
+                .isEqualTo(keepAliveFrame(ack = false))
+        }
+
+    private suspend fun waitForBufferedInput(channel: SecureChannel) {
+        repeat(LOG_WAIT_ATTEMPTS) {
+            if (channel.hasBufferedInput()) return
+            delay(LOG_WAIT_DELAY_MILLIS)
+        }
+        error("Timed out waiting for buffered input")
+    }
+
     private suspend fun waitForLog(
         logs: List<String>,
         needle: String,
@@ -94,20 +227,25 @@ class DualChannelFrameReaderTest {
         sequenceNumber: Int,
         frame: OfflineFrame,
     ) {
+        sendFrame(sealSequencedFrame(sequenceNumber, frame))
+    }
+
+    private fun sealSequencedFrame(
+        sequenceNumber: Int,
+        frame: OfflineFrame,
+    ): ByteArray {
         val keys = freshSessionKeys(D2DRole.CLIENT).forRole()
         val payload =
             SecureMessageCodec.wrapDeviceToDeviceMessage(
                 offlineFrame = frame.toByteArray(),
                 sequenceNumber = sequenceNumber,
             )
-        val sealed =
-            SecureMessageCodec.encryptAndSign(
-                payload = payload,
-                encryptKey = keys.sendEncryptKey,
-                hmacKey = keys.sendHmacKey,
-                iv = SecureMessageCodec.randomIv(SecureRandom()),
-            )
-        sendFrame(sealed)
+        return SecureMessageCodec.encryptAndSign(
+            payload = payload,
+            encryptKey = keys.sendEncryptKey,
+            hmacKey = keys.sendHmacKey,
+            iv = SecureMessageCodec.randomIv(SecureRandom()),
+        )
     }
 
     private fun connectedSocketPair(): Pair<Socket, Socket> {
@@ -141,5 +279,9 @@ class DualChannelFrameReaderTest {
     private companion object {
         const val LOG_WAIT_ATTEMPTS = 50
         const val LOG_WAIT_DELAY_MILLIS = 10L
+        const val LENGTH_PREFIX_BYTES = 4
+        const val STRADDLE_WINDOW_MILLIS = 200L
+        const val STRADDLE_OVERSHOOT_MILLIS = 500L
+        const val GAP_FRAME_COUNT = 50
     }
 }
