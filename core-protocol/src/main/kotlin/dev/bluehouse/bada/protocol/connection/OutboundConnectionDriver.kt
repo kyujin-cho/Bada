@@ -2081,7 +2081,7 @@ internal class OutboundConnectionDriver(
             v1.type == V1Frame.FrameType.BANDWIDTH_UPGRADE_NEGOTIATION &&
             v1.bandwidthUpgradeNegotiation.eventType == expected
 
-    private companion object {
+    internal companion object {
         init {
             // bluetoothOfferWaitMillis clamps with coerceIn(MIN, TOTAL),
             // which throws at runtime on the RFCOMM payload path if a
@@ -2105,8 +2105,8 @@ internal class OutboundConnectionDriver(
         // window, so the receiver tore us down before UKEY2 began. 400ms is
         // comfortably under the earliest observed drop (≥650ms margin) while
         // still leaving ample headroom to catch a real proactive offer.
-        private const val PRE_UKEY2_UPGRADE_OFFER_WAIT_TIMEOUT_MILLIS: Long = 400L
-        private const val BLE_WIFI_DIRECT_UPGRADE_TIMEOUT_MILLIS: Long = 3_000L
+        internal const val PRE_UKEY2_UPGRADE_OFFER_WAIT_TIMEOUT_MILLIS: Long = 400L
+        internal const val BLE_WIFI_DIRECT_UPGRADE_TIMEOUT_MILLIS: Long = 3_000L
 
         /**
          * Total answer window a Bluetooth-RFCOMM bootstrap grants the

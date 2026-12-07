@@ -27,6 +27,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.TreeMap
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * Blocking bandwidth-upgrade handshake runner.
@@ -426,18 +428,31 @@ internal object BandwidthUpgradeOrchestrator {
         closePriorChannelAfterUpgrade(oldChannel, consumedPeerSafe = true, logger = logger)
     }
 
+    /**
+     * Waits up to [timeoutMillis] for the peer's first post-UKEY2 frame.
+     *
+     * Only the wait for buffered input is time-limited. Once bytes are
+     * available the frame is read with no timeout around the read, so a
+     * frame whose bytes straddle the deadline comes back as
+     * [UpgradeOfferProbe.Offer] or [UpgradeOfferProbe.Other] instead of
+     * being decoded into a cancelled coroutine and dropped (#353). When
+     * nothing arrives in the window, nothing is consumed, and a later
+     * frame stays on the wire for the caller's receive loop.
+     */
     suspend fun receiveOfferProbe(
         channel: SecureChannel,
         timeoutMillis: Long = OFFER_WAIT_TIMEOUT_MILLIS,
-    ): UpgradeOfferProbe =
-        withTimeoutOrNull(timeoutMillis) {
-            val frame = channel.receiveOfflineFrame()
-            if (frame.isBandwidthUpgradeEvent(BandwidthUpgradeNegotiationFrame.EventType.UPGRADE_PATH_AVAILABLE)) {
-                UpgradeOfferProbe.Offer(frame)
-            } else {
-                UpgradeOfferProbe.Other(frame)
-            }
-        } ?: UpgradeOfferProbe.None
+    ): UpgradeOfferProbe {
+        if (!awaitBufferedInput(timeoutMillis, DUAL_CHANNEL_POLL_DELAY_MILLIS, channel::hasBufferedInput)) {
+            return UpgradeOfferProbe.None
+        }
+        val frame = channel.receiveOfflineFrame()
+        return if (frame.isBandwidthUpgradeEvent(BandwidthUpgradeNegotiationFrame.EventType.UPGRADE_PATH_AVAILABLE)) {
+            UpgradeOfferProbe.Offer(frame)
+        } else {
+            UpgradeOfferProbe.Other(frame)
+        }
+    }
 
     private fun validateServerClientIntroduction(
         intro: OfflineFrame,
@@ -483,13 +498,11 @@ internal object BandwidthUpgradeOrchestrator {
         logger: (String) -> Unit,
     ): Boolean {
         val consumedPeerSafe =
-            withTimeoutOrNull(SERVER_PEER_SAFE_DRAIN_MILLIS) {
-                receiveOptionalPeerSafeToClose(
-                    reader = reader,
-                    bufferedFrames = bufferedFrames,
-                    logger = logger,
-                )
-            } == true
+            receiveOptionalPeerSafeToClose(
+                reader = reader,
+                bufferedFrames = bufferedFrames,
+                logger = logger,
+            )
         logger(
             if (consumedPeerSafe) {
                 "medium-upgrade: server consumed peer SAFE_TO_CLOSE on prior channel"
@@ -511,8 +524,15 @@ internal object BandwidthUpgradeOrchestrator {
         bufferedFrames: MutableList<OfflineFrame>,
         logger: (String) -> Unit,
     ): Boolean {
-        while (true) {
-            val frame = reader.receiveNextFrame("server optional peer safe-to-close")
+        // The window bounds only the waits inside the reader, never a frame
+        // read: the peer's first application frames on the upgraded channel
+        // arrive right here, and a read cut off at the deadline would drop
+        // one of them (#353). A frame read but not yet delivered when the
+        // window closes stays in the reader for drainAvailableFrames.
+        val deadline = TimeSource.Monotonic.markNow() + SERVER_PEER_SAFE_DRAIN_MILLIS.milliseconds
+        while (!deadline.hasPassedNow()) {
+            val remainingMillis = (-deadline.elapsedNow()).inWholeMilliseconds.coerceAtLeast(0L)
+            val frame = reader.receiveNextFrameWithin(remainingMillis) ?: break
             when {
                 frame.isBandwidthUpgradeEvent(
                     BandwidthUpgradeNegotiationFrame.EventType.SAFE_TO_CLOSE_PRIOR_CHANNEL,
@@ -532,6 +552,7 @@ internal object BandwidthUpgradeOrchestrator {
                 }
             }
         }
+        return false
     }
 
     private fun decodeOfferCredentials(frame: OfflineFrame): UpgradePathCredentials? {
@@ -723,23 +744,35 @@ internal object BandwidthUpgradeOrchestrator {
                 }.toInt()
 
         suspend fun receiveNextFrame(stage: String): OfflineFrame =
-            withTimeoutOrNull<OfflineFrame>(UPGRADE_TIMEOUT_MILLIS) {
-                while (true) {
-                    deliverNextPendingFrame()?.let { return@withTimeoutOrNull it }
+            receiveNextFrameWithin(UPGRADE_TIMEOUT_MILLIS) ?: error("Timed out waiting for $stage")
 
-                    var readAny = false
-                    for (source in sources) {
-                        if (source.hasBufferedInput()) {
-                            readFrom(source)
-                            readAny = true
-                        }
-                    }
-                    if (!readAny) {
-                        delay(DUAL_CHANNEL_POLL_DELAY_MILLIS)
+        /**
+         * Returns the next in-order frame, or `null` once [timeoutMillis]
+         * passes with neither a deliverable frame nor buffered input.
+         *
+         * The window bounds only the idle waits. A frame read is never cut
+         * off: reads run outside any coroutine timeout, and a frame read
+         * near the deadline but not yet deliverable stays queued in this
+         * reader for the next call or [drainAvailableFrames] (#353).
+         */
+        suspend fun receiveNextFrameWithin(timeoutMillis: Long): OfflineFrame? {
+            val deadline = TimeSource.Monotonic.markNow() + timeoutMillis.milliseconds
+            while (true) {
+                deliverNextPendingFrame()?.let { return it }
+
+                var readAny = false
+                for (source in sources) {
+                    if (source.hasBufferedInput()) {
+                        readFrom(source)
+                        readAny = true
                     }
                 }
-                error("unreachable")
-            } ?: error("Timed out waiting for $stage")
+                if (!readAny) {
+                    if (deadline.hasPassedNow()) return null
+                    delay(DUAL_CHANNEL_POLL_DELAY_MILLIS)
+                }
+            }
+        }
 
         suspend fun drainAvailableFrames(
             stage: String,
