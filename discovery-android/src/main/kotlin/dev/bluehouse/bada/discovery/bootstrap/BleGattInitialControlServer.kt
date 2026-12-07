@@ -1015,9 +1015,10 @@ private class RawBleVirtualTransport(
     override fun close() {
         if (closed) return
         closed = true
-        // Diagnostic (#355): a raw-stream close puts nothing on the BLE link
-        // and leaves the physical connection up.
-        Log.w(tag, "raw BLE virtual transport closed; nothing sent, physical link left open")
+        // Diagnostic (#355): a raw-stream close puts nothing on the BLE link.
+        // Whether the physical link closes too is logged by its owner (the
+        // L2CAP channel close reason, or the GATT connection state).
+        Log.w(tag, "raw BLE virtual transport closed; nothing sent on the link")
         runCatching { inputWriter.close() }
         runCatching { input.close() }
     }
@@ -1091,7 +1092,8 @@ private class MultiplexVirtualTransport(
         if (closed) return
         closed = true
         // Diagnostic (#355): this close puts a multiplex DISCONNECTION on the
-        // BLE link; the physical connection itself stays up.
+        // BLE link. Whether the physical link closes too is logged by its
+        // owner (the L2CAP channel close reason, or the GATT connection state).
         runCatching {
             sendPhysical(
                 NearbyMultiplexFrames.encodeLengthPrefixed(
@@ -1102,7 +1104,7 @@ private class MultiplexVirtualTransport(
                 ),
             )
         }.onSuccess {
-            Log.w(tag, "multiplex BLE virtual transport closed; sent multiplex DISCONNECTION, physical link left open")
+            Log.w(tag, "multiplex BLE virtual transport closed; queued multiplex DISCONNECTION on the link")
         }.onFailure {
             Log.w(tag, "multiplex BLE virtual transport closed; multiplex DISCONNECTION failed", it)
         }

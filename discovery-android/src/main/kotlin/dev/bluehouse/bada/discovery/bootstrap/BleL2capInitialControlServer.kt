@@ -156,13 +156,18 @@ public class BleL2capInitialControlServer internal constructor(
                 channel.close()
                 return
             }
-            BleL2capInitialTransport(
-                channel = channel,
-                initialBytes = initialBytes,
-                acceptTransport = acceptTransport,
-                onClosed = { openTransports.remove(it) },
-            ).also { openTransports.add(it) }
-                .start()
+            val transport =
+                BleL2capInitialTransport(
+                    channel = channel,
+                    initialBytes = initialBytes,
+                    acceptTransport = acceptTransport,
+                    onClosed = { openTransports.remove(it) },
+                )
+            openTransports.add(transport)
+            runCatching { transport.start() }.onFailure {
+                openTransports.remove(transport)
+                throw it
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "BLE L2CAP channel setup failed", t)
             channel.close()
