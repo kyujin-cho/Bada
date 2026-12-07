@@ -160,6 +160,58 @@ class DualChannelFrameReaderTest {
             assertThat(reader.receiveNextFrame("frame after idle window")).isEqualTo(frame)
         }
 
+    /**
+     * The timed receive bounds its loop, not only its idle waits: a peer
+     * that keeps the socket readable with frames that can never be
+     * delivered (here a sequence gap, seq 1 never arrives) must not keep
+     * the reader decoding past the window. Every frame it did decode stays
+     * queued, so nothing is lost.
+     */
+    @Test
+    fun `timed receive stops at its deadline while undeliverable frames keep arriving`() =
+        runBlocking {
+            val (oldClientSocket, oldServerSocket) = connectedSocketPair()
+            val (newClientSocket, newServerSocket) = connectedSocketPair()
+            val oldServer =
+                SecureChannel(
+                    FramedConnection(oldServerSocket),
+                    freshSessionKeys(D2DRole.SERVER),
+                    SecureRandom(),
+                )
+            val newServer = oldServer.withTransport(FramedConnection(newServerSocket))
+            val logs = Collections.synchronizedList(mutableListOf<String>())
+            val reader =
+                BandwidthUpgradeOrchestrator.DualChannelFrameReader(
+                    oldChannel = oldServer,
+                    newChannel = newServer,
+                    logger = logs::add,
+                )
+            val newClient = FramedConnection(newClientSocket)
+            for (sequenceNumber in 2..GAP_FRAME_COUNT + 1) {
+                newClient.sendSequencedFrame(sequenceNumber = sequenceNumber, frame = keepAliveFrame(ack = false))
+            }
+            waitForBufferedInput(newServer)
+
+            assertThat(reader.receiveNextFrameWithin(timeoutMillis = 0L)).isNull()
+            val decodedBeforeDeadline = logs.count { it.contains("from upgraded") }
+            assertThat(decodedBeforeDeadline).isAtLeast(1)
+            assertThat(decodedBeforeDeadline).isLessThan(GAP_FRAME_COUNT)
+
+            val firstFrame = keepAliveFrame(ack = true)
+            FramedConnection(oldClientSocket).sendSequencedFrame(sequenceNumber = 1, frame = firstFrame)
+            assertThat(reader.receiveNextFrame("frame filling the gap")).isEqualTo(firstFrame)
+            assertThat(reader.receiveNextFrame("first queued frame after the gap"))
+                .isEqualTo(keepAliveFrame(ack = false))
+        }
+
+    private suspend fun waitForBufferedInput(channel: SecureChannel) {
+        repeat(LOG_WAIT_ATTEMPTS) {
+            if (channel.hasBufferedInput()) return
+            delay(LOG_WAIT_DELAY_MILLIS)
+        }
+        error("Timed out waiting for buffered input")
+    }
+
     private suspend fun waitForLog(
         logs: List<String>,
         needle: String,
@@ -230,5 +282,6 @@ class DualChannelFrameReaderTest {
         const val LENGTH_PREFIX_BYTES = 4
         const val STRADDLE_WINDOW_MILLIS = 200L
         const val STRADDLE_OVERSHOOT_MILLIS = 500L
+        const val GAP_FRAME_COUNT = 50
     }
 }

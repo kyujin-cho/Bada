@@ -748,12 +748,17 @@ internal object BandwidthUpgradeOrchestrator {
 
         /**
          * Returns the next in-order frame, or `null` once [timeoutMillis]
-         * passes with neither a deliverable frame nor buffered input.
+         * passes without a deliverable frame.
          *
-         * The window bounds only the idle waits. A frame read is never cut
-         * off: reads run outside any coroutine timeout, and a frame read
-         * near the deadline but not yet deliverable stays queued in this
-         * reader for the next call or [drainAvailableFrames] (#353).
+         * The window bounds the loop, never a frame read: reads run outside
+         * any coroutine timeout and always complete, and the deadline is
+         * checked only between read passes. A frame read near the deadline
+         * but not yet deliverable stays queued in this reader for the next
+         * call or [drainAvailableFrames] (#353). The deadline is checked
+         * after busy passes too, so a peer that keeps the sockets readable
+         * with frames that never become deliverable (a sequence gap, or
+         * plaintext upgraded frames ahead of a missing LAST_WRITE) cannot
+         * keep this loop reading past its window.
          */
         suspend fun receiveNextFrameWithin(timeoutMillis: Long): OfflineFrame? {
             val deadline = TimeSource.Monotonic.markNow() + timeoutMillis.milliseconds
@@ -767,8 +772,8 @@ internal object BandwidthUpgradeOrchestrator {
                         readAny = true
                     }
                 }
+                if (deadline.hasPassedNow()) return deliverNextPendingFrame()
                 if (!readAny) {
-                    if (deadline.hasPassedNow()) return null
                     delay(DUAL_CHANNEL_POLL_DELAY_MILLIS)
                 }
             }
