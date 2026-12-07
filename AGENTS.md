@@ -54,13 +54,14 @@ CI (`.github/workflows/ci.yml`) runs `staticAnalysis`, `:core-protocol:test`, `:
 Several diagnostic logcat tags are wired up for real-device testing — useful when discovery or transfer behaves differently from JVM tests:
 
 ```bash
-adb logcat -s LibreDropDiscovery LibreDropSend LibreDropOutbound LibreDropBleScan LibreDropBleAdv LibreDropMdnsGate
+adb logcat -s BadaDiscovery BadaOutbound BadaInbound BadaBleScan BadaBleAdv BadaMdnsGate
 ```
 
-If a manufacturer's logcat filter swallows the app's `Log.i` output (vivo Funtouch OS does this), `OutboundConnection`'s logger uses `Log.e` and also appends to `getExternalFilesDir(null)/libredrop-outbound.log` — pull it with:
+If a manufacturer's logcat filter swallows the app's output (vivo Funtouch / OriginOS drops all app logcat), the same lines are appended to files under `getExternalFilesDir(null)`: `bada-outbound.log` (sender), `bada-inbound.log` (receiver), and `bada-diagnostics.log` (discovery, BLE, mDNS gate; rotated at 512 KB). Pull them with:
 
 ```bash
-adb shell cat /sdcard/Android/data/dev.bluehouse.libredrop.debug/files/libredrop-outbound.log
+adb shell cat /sdcard/Android/data/dev.bluehouse.bada.debug/files/bada-outbound.log
+adb shell cat /sdcard/Android/data/dev.bluehouse.bada.debug/files/bada-inbound.log
 ```
 
 ### Debug Loop
@@ -137,21 +138,31 @@ Manual on-device interop is documented as Markdown checklists under `docs/testin
 
 ### Pre-merge debug-loop regression
 
-As the final test step before merging any PR that changes discovery, advertised device names, BLE initial-control, mDNS gating, Wi-Fi Direct upgrade, safe-disconnect, or payload transfer behavior, run the real-device debug loop against one vanilla GMS Android device and one non-GMS Android device. Do not merge until every scenario below passes 5 consecutive times in both directions.
+As the final test step before merging any PR that changes discovery, advertised device names, BLE initial-control, mDNS gating, Wi-Fi Direct upgrade, safe-disconnect, or payload transfer behavior, run the real-device debug loop against one vanilla GMS Android device and one non-GMS Android device. Bada↔Bada paths need Bada on two devices; the GMS device can run Bada as well (disable it while testing the GMS paths so the picker does not show two entries for the same phone).
 
-Matrix factors:
-- Topology: same Wi-Fi, and different/no shared Wi-Fi. If two distinct APs cannot be controlled reliably through ADB, use a no-shared-LAN setup such as GMS device Wi-Fi off with mobile data on while the non-GMS device stays on Wi-Fi.
-- File size: small file and large file.
-- File count: single file and multiple files.
-- Bada receiver name: default Android device name and customized advertised Bada device name.
-- Direction: Bada/non-GMS to GMS Quick Share, and GMS Quick Share to Bada/non-GMS.
+The loop is organised by connection path, not by every combination of factors. Failures follow the path a transfer takes (discovery, bootstrap medium, which side owns the upgrade, Wi-Fi Direct roles); every failure traced in the December 2026 runs for #351–#358 came from the path, none from the file size, the file count or the advertised name. Runs are pooled per path so that "consistent" means something: 10 clean runs bound a path's failure rate at about 26% with 95% confidence, 15 at about 18%, while 5 per cell bounds it at only about 45%.
+
+Paths (direction × topology):
+- Bada → GMS Quick Share, GMS Quick Share → Bada, Bada → Bada (A → B), Bada → Bada (B → A).
+- Each on the same Wi-Fi (Wi-Fi LAN route) and with no shared LAN (BLE / Bluetooth bootstrap, then the Wi-Fi Direct upgrade). That makes 8 paths.
+- No-shared-LAN setups that work over ADB: both phones on a client-isolated AP (office or hotel Wi-Fi: mDNS and unicast between clients are blocked); or one phone with Wi-Fi on but disconnected from every network (Settings → network → Disconnect, with auto-connect off; `cmd wifi start-restricting-auto-join-to-subscription-id` and `start-softap` are not allowed for the shell user). Avoid "GMS device Wi-Fi off", which also disables Wi-Fi Direct. For a shared LAN when the only AP isolates clients, let the sender host a hotspot and the receiver join it; a Bada receiver hosting the hotspot is not discoverable over Wi-Fi (#345).
+- Confirm the topology before each block: on a shared LAN the phones must ping each other and the sender's picker must resolve the receiver with `route=wifi-lan`; off-LAN they must not reach each other.
+
+Per path:
+- 10 consecutive transfers of one mixed payload (one ~150 KB file plus one ≥40 MB file in a single share). This covers small, large, single-payload and multi-payload handling in every run.
+- Stop the path after 3 failures and triage it from the evidence instead of running out the remaining attempts.
+
+Cross-cutting checks (run once, not per path):
+- Advertised name: with a customized Bada name on the receiver, the name is visible and selectable from a GMS sender and from a Bada sender (3 sends each). Reset it afterwards.
+- Targeted cells: 5 runs per direction of any scenario the PR under test is about (for example the receiver-Wi-Fi-off case for #350).
 
 Acceptance criteria:
-- Every matrix cell completes 5 consecutive successful transfers with no retries hidden between attempts.
+- Every path completes 10 consecutive successful transfers, with no retries hidden between attempts. A path stopped after failures blocks the merge until its failures are explained; a failure that reproduces the same way on the base build, or that the environment causes (for example a route the AP blocks), is recorded in the PR with its evidence and does not block.
 - The receiver stores the expected number of files, with exact byte sizes for each payload and no stale files counted from earlier attempts.
-- The customized Bada name is visible and selectable from the GMS sender before GMS-to-Bada transfers.
-- Both same-Wi-Fi LAN paths and no-shared-LAN BLE/Wi-Fi Direct paths are exercised.
-- On failure, capture the relevant logcat tags from the On-device debugging section and, for vivo/Funtouch devices, also pull `getExternalFilesDir(null)/libredrop-outbound.log` before changing code.
+- Every targeted cell passes 5/5, and the customized name is visible and selectable from both sender types.
+- On failure, capture the logcat tags from the On-device debugging section and, for vivo/Funtouch devices, the `bada-outbound.log` / `bada-inbound.log` files, before changing code.
+
+Before a release, also run the full cross-product (paths × file size × file count × advertised name, 5 per cell) once as a deep check.
 
 ## Conventions
 
