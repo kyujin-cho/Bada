@@ -41,6 +41,7 @@ import kotlin.time.TimeSource
  * transport. The returned channel shares SecureMessage sequence state
  * with [oldChannel].
  */
+@Suppress("LargeClass") // Both upgrade roles share the frame helpers and the dual-channel reader.
 internal object BandwidthUpgradeOrchestrator {
     /**
      * Blocking server-side upgrade: offer, wait for the peer to connect to
@@ -146,7 +147,10 @@ internal object BandwidthUpgradeOrchestrator {
      * Run the raw-introduction / last-write / safe-to-close swap onto an
      * accepted [transport]. On failure hands the prior channel back, with
      * [ActiveTransportChannel.fallbackChannelUsable] cleared when the peer
-     * had already committed to tearing that channel down.
+     * had already committed to tearing that channel down. A peer that
+     * answers with `UPGRADE_FAILURE` where its `LAST_WRITE_TO_PRIOR_CHANNEL`
+     * belongs never committed (#354): the prior channel comes back usable,
+     * together with the application frames it carried in the meantime.
      */
     @Suppress("LongParameterList")
     suspend fun completeOfferedUpgrade(
@@ -158,33 +162,45 @@ internal object BandwidthUpgradeOrchestrator {
         logger: (String) -> Unit,
     ): ActiveTransportChannel {
         var priorChannelTeardownBegan = false
-        return runCatching {
-            completeServerUpgrade(
-                oldChannel = oldChannel,
-                transport = transport,
-                credentials = offer.credentials,
-                peerEndpointId = peerEndpointId,
-                onPriorChannelTeardown = { priorChannelTeardownBegan = true },
-                logger = logger,
-            )
-        }.getOrElse { failure ->
-            if (failure is CancellationException) throw failure
-            logger(
-                "medium-upgrade: server failed ${offer.medium}: " +
-                    (failure.message ?: failure::class.simpleName),
-            )
-            transport.close()
-            offer.provider.cancelPendingUpgrade()
-            // See the client-side twin above: once the CLIENT_INTRODUCTION_ACK
-            // went out, the peer proceeds with its own prior-channel teardown
-            // (its LAST_WRITE follows the ack immediately), so the prior
-            // channel is no longer a safe place to keep the session.
-            ActiveTransportChannel(
-                channel = oldChannel,
-                medium = currentMedium,
-                fallbackChannelUsable = !priorChannelTeardownBegan,
-            )
-        }
+        val swap =
+            runCatching {
+                completeServerUpgrade(
+                    oldChannel = oldChannel,
+                    transport = transport,
+                    credentials = offer.credentials,
+                    peerEndpointId = peerEndpointId,
+                    onPriorChannelTeardown = { priorChannelTeardownBegan = true },
+                    logger = logger,
+                )
+            }.getOrElse { failure ->
+                if (failure is CancellationException) throw failure
+                logger(
+                    "medium-upgrade: server failed ${offer.medium}: " +
+                        (failure.message ?: failure::class.simpleName),
+                )
+                transport.close()
+                offer.provider.cancelPendingUpgrade()
+                // See the client-side twin: once the CLIENT_INTRODUCTION_ACK
+                // went out, the peer proceeds with its own prior-channel
+                // teardown (its LAST_WRITE follows the ack immediately), so
+                // the prior channel is no longer a safe place to keep the
+                // session. The one exception, an UPGRADE_FAILURE in place of
+                // that LAST_WRITE, comes back as PriorChannelSwap.PeerDeclined.
+                return ActiveTransportChannel(
+                    channel = oldChannel,
+                    medium = currentMedium,
+                    fallbackChannelUsable = !priorChannelTeardownBegan,
+                )
+            }
+        return swap.settle(
+            role = "server",
+            oldChannel = oldChannel,
+            currentMedium = currentMedium,
+            offeredMedium = offer.medium,
+            transport = transport,
+            provider = offer.provider,
+            logger = logger,
+        )
     }
 
     private suspend fun completeServerUpgrade(
@@ -194,7 +210,7 @@ internal object BandwidthUpgradeOrchestrator {
         peerEndpointId: String,
         onPriorChannelTeardown: () -> Unit,
         logger: (String) -> Unit,
-    ): ActiveTransportChannel {
+    ): PriorChannelSwap {
         val bufferedFrames = mutableListOf<OfflineFrame>()
         val newFramedConnection = transport.asFramedConnection()
         val clientIntro =
@@ -217,11 +233,14 @@ internal object BandwidthUpgradeOrchestrator {
         val newChannel = oldChannel.withTransport(newFramedConnection)
         oldChannel.sendOfflineFrame(BandwidthUpgradeFrames.lastWriteToPriorChannel())
         val reader = DualChannelFrameReader(oldChannel, newChannel, logger)
-        receiveServerPeerLastWrite(
-            reader = reader,
-            bufferedFrames = bufferedFrames,
-            logger = logger,
-        )
+        val peerCommitted =
+            receivePeerLastWrite(
+                reader = reader,
+                stage = "server peer last-write",
+                bufferedFrames = bufferedFrames,
+                logger = logger,
+            )
+        if (!peerCommitted) return PriorChannelSwap.PeerDeclined(bufferedFrames)
         oldChannel.sendOfflineFrame(BandwidthUpgradeFrames.safeToClosePriorChannel())
         logger("medium-upgrade: server sent SAFE_TO_CLOSE_PRIOR_CHANNEL on prior channel")
         val consumedPeerSafe =
@@ -232,11 +251,13 @@ internal object BandwidthUpgradeOrchestrator {
             )
         closePriorChannelAfterUpgrade(oldChannel, consumedPeerSafe, logger)
         logger("medium-upgrade: server completed ${credentials.medium}")
-        return ActiveTransportChannel(
-            channel = newChannel,
-            medium = credentials.medium,
-            bufferedFrames = bufferedFrames,
-            wifiFrequencyMhz = credentials.wifiDirectFrequencyMhzOrNull(),
+        return PriorChannelSwap.Completed(
+            ActiveTransportChannel(
+                channel = newChannel,
+                medium = credentials.medium,
+                bufferedFrames = bufferedFrames,
+                wifiFrequencyMhz = credentials.wifiDirectFrequencyMhzOrNull(),
+            ),
         )
     }
 
@@ -309,37 +330,49 @@ internal object BandwidthUpgradeOrchestrator {
         }
 
         var priorChannelTeardownBegan = false
-        return runCatching {
-            completeClientUpgrade(
-                oldChannel = oldChannel,
-                transport = transport,
-                credentials = credentials,
-                endpointId = endpointId,
-                expectsClientIntroductionAck = expectsClientIntroductionAck,
-                disableEncryption = disableEncryption,
-                onPriorChannelTeardown = { priorChannelTeardownBegan = true },
-                logger = logger,
-                staFrequencyMhz = staFrequencyMhz,
-            )
-        }.getOrElse { failure ->
-            logger(
-                "medium-upgrade: client failed ${credentials.medium}: " +
-                    (failure.message ?: failure::class.simpleName),
-            )
-            transport.close()
-            provider.cancelPendingUpgrade()
-            // Failures before LAST_WRITE_TO_PRIOR_CHANNEL went out (e.g. the
-            // new transport died during the raw introduction) leave the prior
-            // channel intact and usable. Once the teardown began, the peer may
-            // no longer read anything we write there (and the channel may
-            // already be closed), so callers that would otherwise fall back to
-            // it must treat the failure as terminal.
-            ActiveTransportChannel(
-                channel = oldChannel,
-                medium = currentMedium,
-                fallbackChannelUsable = !priorChannelTeardownBegan,
-            )
-        }
+        val swap =
+            runCatching {
+                completeClientUpgrade(
+                    oldChannel = oldChannel,
+                    transport = transport,
+                    credentials = credentials,
+                    endpointId = endpointId,
+                    expectsClientIntroductionAck = expectsClientIntroductionAck,
+                    disableEncryption = disableEncryption,
+                    onPriorChannelTeardown = { priorChannelTeardownBegan = true },
+                    logger = logger,
+                    staFrequencyMhz = staFrequencyMhz,
+                )
+            }.getOrElse { failure ->
+                logger(
+                    "medium-upgrade: client failed ${credentials.medium}: " +
+                        (failure.message ?: failure::class.simpleName),
+                )
+                transport.close()
+                provider.cancelPendingUpgrade()
+                // Failures before LAST_WRITE_TO_PRIOR_CHANNEL went out (e.g.
+                // the new transport died during the raw introduction) leave
+                // the prior channel intact and usable. Once the teardown
+                // began, the peer may no longer read anything we write there
+                // (and the channel may already be closed), so callers that
+                // would otherwise fall back to it must treat the failure as
+                // terminal. A peer UPGRADE_FAILURE in place of its LAST_WRITE
+                // is not a failure: it comes back as PeerDeclined.
+                return ActiveTransportChannel(
+                    channel = oldChannel,
+                    medium = currentMedium,
+                    fallbackChannelUsable = !priorChannelTeardownBegan,
+                )
+            }
+        return swap.settle(
+            role = "client",
+            oldChannel = oldChannel,
+            currentMedium = currentMedium,
+            offeredMedium = credentials.medium,
+            transport = transport,
+            provider = provider,
+            logger = logger,
+        )
     }
 
     @Suppress("LongParameterList")
@@ -353,7 +386,7 @@ internal object BandwidthUpgradeOrchestrator {
         onPriorChannelTeardown: () -> Unit,
         logger: (String) -> Unit,
         staFrequencyMhz: Int,
-    ): ActiveTransportChannel {
+    ): PriorChannelSwap {
         val bufferedFrames = mutableListOf<OfflineFrame>()
         val newFramedConnection = transport.asFramedConnection()
         newFramedConnection.sendFrame(
@@ -379,13 +412,15 @@ internal object BandwidthUpgradeOrchestrator {
         }
         val newChannel = oldChannel.withTransport(newFramedConnection, encryptionDisabled = disableEncryption)
         val reader = DualChannelFrameReader(oldChannel, newChannel, logger)
-        exchangeClientPriorChannelClose(
-            oldChannel = oldChannel,
-            reader = reader,
-            bufferedFrames = bufferedFrames,
-            logger = logger,
-            staFrequencyMhz = staFrequencyMhz,
-        )
+        val peerCommitted =
+            exchangeClientPriorChannelClose(
+                oldChannel = oldChannel,
+                reader = reader,
+                bufferedFrames = bufferedFrames,
+                logger = logger,
+                staFrequencyMhz = staFrequencyMhz,
+            )
+        if (!peerCommitted) return PriorChannelSwap.PeerDeclined(bufferedFrames)
         reader.drainAvailableFrames(
             stage = "client post-safe-to-close",
             applicationFrames = bufferedFrames,
@@ -394,29 +429,36 @@ internal object BandwidthUpgradeOrchestrator {
             "medium-upgrade: client completed ${credentials.medium} " +
                 "encryption=${if (disableEncryption) "plaintext" else "encrypted"}",
         )
-        return ActiveTransportChannel(
-            channel = newChannel,
-            medium = credentials.medium,
-            bufferedFrames = bufferedFrames,
-            wifiFrequencyMhz = credentials.wifiDirectFrequencyMhzOrNull(),
+        return PriorChannelSwap.Completed(
+            ActiveTransportChannel(
+                channel = newChannel,
+                medium = credentials.medium,
+                bufferedFrames = bufferedFrames,
+                wifiFrequencyMhz = credentials.wifiDirectFrequencyMhzOrNull(),
+            ),
         )
     }
 
+    /**
+     * Returns `false` when the peer declined the swap with `UPGRADE_FAILURE`
+     * instead of its `LAST_WRITE_TO_PRIOR_CHANNEL`; see [receivePeerLastWrite].
+     */
     private suspend fun exchangeClientPriorChannelClose(
         oldChannel: SecureChannel,
         reader: DualChannelFrameReader,
         bufferedFrames: MutableList<OfflineFrame>,
         logger: (String) -> Unit,
         staFrequencyMhz: Int,
-    ) {
+    ): Boolean {
         oldChannel.sendOfflineFrame(BandwidthUpgradeFrames.lastWriteToPriorChannel())
-        receiveAndCheckUpgradeFrame(
-            reader = reader,
-            expected = BandwidthUpgradeNegotiationFrame.EventType.LAST_WRITE_TO_PRIOR_CHANNEL,
-            stage = "client peer last-write",
-            applicationFrames = bufferedFrames,
-            logger = logger,
-        )
+        val peerCommitted =
+            receivePeerLastWrite(
+                reader = reader,
+                stage = "client peer last-write",
+                bufferedFrames = bufferedFrames,
+                logger = logger,
+            )
+        if (!peerCommitted) return false
         oldChannel.sendOfflineFrame(BandwidthUpgradeFrames.safeToClosePriorChannel(staFrequencyMhz))
         receiveAndCheckUpgradeFrame(
             reader = reader,
@@ -426,6 +468,7 @@ internal object BandwidthUpgradeOrchestrator {
             logger = logger,
         )
         closePriorChannelAfterUpgrade(oldChannel, consumedPeerSafe = true, logger = logger)
+        return true
     }
 
     /**
@@ -472,24 +515,42 @@ internal object BandwidthUpgradeOrchestrator {
         }
     }
 
-    private suspend fun receiveServerPeerLastWrite(
+    /**
+     * Waits for the peer's `LAST_WRITE_TO_PRIOR_CHANNEL`, buffering the
+     * application frames delivered before it. Returns `true` once it
+     * arrived (the peer committed to the swap), or `false` when the peer
+     * sent `UPGRADE_FAILURE` in its place: the peer reverted its side of
+     * the upgrade and keeps using the prior channel (#354). In that case
+     * every frame the reader already holds in deliverable order is moved to
+     * [bufferedFrames] as well, so nothing read off the prior channel is
+     * lost when the reader is dropped. Any other negotiation event, and any
+     * read failure, still throws.
+     */
+    private suspend fun receivePeerLastWrite(
         reader: DualChannelFrameReader,
+        stage: String,
         bufferedFrames: MutableList<OfflineFrame>,
         logger: (String) -> Unit,
-    ) {
+    ): Boolean {
         val peerLast =
             receiveExpectedUpgradeFrame(
                 reader = reader,
                 expected = BandwidthUpgradeNegotiationFrame.EventType.LAST_WRITE_TO_PRIOR_CHANNEL,
-                stage = "server peer last-write",
+                stage = stage,
                 applicationFrames = bufferedFrames,
                 logger = logger,
             )
+        if (peerLast.isBandwidthUpgradeEvent(BandwidthUpgradeNegotiationFrame.EventType.UPGRADE_FAILURE)) {
+            logger("medium-upgrade: peer sent UPGRADE_FAILURE instead of LAST_WRITE_TO_PRIOR_CHANNEL during $stage")
+            reader.takeDeliverableFrames(stage = stage, applicationFrames = bufferedFrames)
+            return false
+        }
         checkUpgradeEvent(
             frame = peerLast,
             expected = BandwidthUpgradeNegotiationFrame.EventType.LAST_WRITE_TO_PRIOR_CHANNEL,
-            stage = "server peer last-write",
+            stage = stage,
         )
+        return true
     }
 
     private suspend fun drainServerPostSafeFrames(
@@ -809,6 +870,23 @@ internal object BandwidthUpgradeOrchestrator {
             }
         }
 
+        /**
+         * Moves every frame already read and deliverable in sequence order
+         * into [applicationFrames] without reading anything more off either
+         * socket. Used when the swap is abandoned and this reader is
+         * dropped, so frames it decoded ahead of delivery are not lost.
+         */
+        suspend fun takeDeliverableFrames(
+            stage: String,
+            applicationFrames: MutableList<OfflineFrame>,
+        ) {
+            while (true) {
+                val delivered = deliverNextPendingFrame() ?: return
+                logger("medium-upgrade: buffered ${delivered.describeFrameType()} during $stage")
+                applicationFrames += delivered
+            }
+        }
+
         private suspend fun readFrom(source: FrameSource) {
             if (plaintextUpgraded && source === upgradedSource) {
                 val frame = source.channel.receivePlaintextOfflineFrame()
@@ -945,6 +1023,63 @@ internal class ServerUpgradeOffer(
     }
 }
 
+/**
+ * Outcome of the prior-channel close exchange once the upgraded transport
+ * is connected: either the swap completed, or the peer declined it with
+ * `UPGRADE_FAILURE` where its `LAST_WRITE_TO_PRIOR_CHANNEL` belonged and
+ * the prior channel stays in use (#354).
+ */
+private sealed interface PriorChannelSwap {
+    data class Completed(
+        val activeTransport: ActiveTransportChannel,
+    ) : PriorChannelSwap
+
+    data class PeerDeclined(
+        val bufferedFrames: List<OfflineFrame>,
+    ) : PriorChannelSwap
+}
+
+/**
+ * The channel the session continues on after the swap ran to its end.
+ *
+ * For [PriorChannelSwap.PeerDeclined] the peer reported `UPGRADE_FAILURE`
+ * on the prior channel where its `LAST_WRITE_TO_PRIOR_CHANNEL` was
+ * expected, so it never began tearing that channel down and keeps reading
+ * it (stock GMS reverts its side and stays on the prior channel, e.g.
+ * after its own write to the new socket failed; #354). The upgraded
+ * transport is released and the prior channel comes back usable, with
+ * every application frame that arrived while we waited, in sequence
+ * order, so the sharing FSM and the receive sequence stay aligned.
+ */
+@Suppress("LongParameterList")
+private fun PriorChannelSwap.settle(
+    role: String,
+    oldChannel: SecureChannel,
+    currentMedium: Medium,
+    offeredMedium: Medium,
+    transport: UpgradedTransport,
+    provider: MediumProvider,
+    logger: (String) -> Unit,
+): ActiveTransportChannel =
+    when (this) {
+        is PriorChannelSwap.Completed -> activeTransport
+        is PriorChannelSwap.PeerDeclined -> {
+            logger(
+                "medium-upgrade: $role peer reported UPGRADE_FAILURE for $offeredMedium instead of " +
+                    "LAST_WRITE_TO_PRIOR_CHANNEL; continuing on $currentMedium " +
+                    "with ${bufferedFrames.size} buffered frame(s)",
+            )
+            runCatching { transport.close() }
+            provider.cancelPendingUpgrade()
+            ActiveTransportChannel(
+                channel = oldChannel,
+                medium = currentMedium,
+                bufferedFrames = bufferedFrames,
+                fallbackChannelUsable = true,
+            )
+        }
+    }
+
 internal data class ActiveTransportChannel(
     val channel: SecureChannel,
     val medium: Medium,
@@ -966,6 +1101,9 @@ internal data class ActiveTransportChannel(
      * after receiving the ack). Both
      * [BandwidthUpgradeOrchestrator.runClientUpgradeFromOffer] and
      * [BandwidthUpgradeOrchestrator.runServerUpgradeIfAvailable] maintain it.
+     * A peer that answers with `UPGRADE_FAILURE` where its
+     * `LAST_WRITE_TO_PRIOR_CHANNEL` belongs never tore the prior channel
+     * down, so that result keeps this true (#354).
      */
     val fallbackChannelUsable: Boolean = true,
 )

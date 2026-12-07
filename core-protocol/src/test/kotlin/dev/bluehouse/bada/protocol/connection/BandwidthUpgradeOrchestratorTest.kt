@@ -35,6 +35,7 @@ import java.security.SecureRandom
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 
+@Suppress("LargeClass") // One loopback scenario per upgrade outcome, for both roles.
 class BandwidthUpgradeOrchestratorTest {
     private val openedSockets = mutableListOf<Socket>()
 
@@ -246,7 +247,7 @@ class BandwidthUpgradeOrchestratorTest {
         }
 
     @Test
-    fun `client failure after prior-channel teardown marks fallback channel unusable`() =
+    fun `client failure after the peer LAST_WRITE marks fallback channel unusable`() =
         runBlocking {
             withTimeout(WALLCLOCK_TIMEOUT_MILLIS) {
                 val (oldClientSocket, oldServerSocket) = connectedSocketPair()
@@ -283,13 +284,16 @@ class BandwidthUpgradeOrchestratorTest {
                             oldServerChannel.receiveOfflineFrame().assertUpgradeEvent(
                                 BandwidthUpgradeNegotiationFrame.EventType.LAST_WRITE_TO_PRIOR_CHANNEL,
                             )
-                            // Answer the client's LAST_WRITE with UPGRADE_FAILURE:
-                            // the client has already stopped writing application
-                            // frames to the prior channel, so this failure must
-                            // NOT be treated as fall-back-able.
-                            oldServerChannel.sendOfflineFrame(
-                                BandwidthUpgradeFrames.upgradeFailure(Medium.WIFI_DIRECT),
+                            // The peer commits with its own LAST_WRITE, then the
+                            // upgraded channel breaks (an undecodable frame)
+                            // before the close exchange finishes: the peer has
+                            // stopped reading the prior channel, so this failure
+                            // must NOT be treated as fall-back-able.
+                            oldServerChannel.sendOfflineFrame(BandwidthUpgradeFrames.lastWriteToPriorChannel())
+                            oldServerChannel.receiveOfflineFrame().assertUpgradeEvent(
+                                BandwidthUpgradeNegotiationFrame.EventType.SAFE_TO_CLOSE_PRIOR_CHANNEL,
                             )
+                            newServerFramed.sendFrame(GARBAGE_FRAME)
                         }
 
                     val result =
@@ -371,7 +375,7 @@ class BandwidthUpgradeOrchestratorTest {
         }
 
     @Test
-    fun `server failure after intro ack marks fallback channel unusable`() =
+    fun `server failure after the peer LAST_WRITE marks fallback channel unusable`() =
         runBlocking {
             withTimeout(WALLCLOCK_TIMEOUT_MILLIS) {
                 val (oldClientSocket, oldServerSocket) = connectedSocketPair()
@@ -422,12 +426,15 @@ class BandwidthUpgradeOrchestratorTest {
                             oldClientChannel.receiveOfflineFrame().assertUpgradeEvent(
                                 BandwidthUpgradeNegotiationFrame.EventType.LAST_WRITE_TO_PRIOR_CHANNEL,
                             )
-                            // Answer the server's LAST_WRITE with UPGRADE_FAILURE:
-                            // the intro-ack already went out, so the sender side
-                            // has begun its own teardown — no fallback allowed.
-                            oldClientChannel.sendOfflineFrame(
-                                BandwidthUpgradeFrames.upgradeFailure(Medium.WIFI_DIRECT),
+                            // The peer commits with its own LAST_WRITE, then the
+                            // upgraded channel breaks (an undecodable frame)
+                            // while the server drains for SAFE_TO_CLOSE: the
+                            // sender has torn its side down, so no fallback.
+                            oldClientChannel.sendOfflineFrame(BandwidthUpgradeFrames.lastWriteToPriorChannel())
+                            oldClientChannel.receiveOfflineFrame().assertUpgradeEvent(
+                                BandwidthUpgradeNegotiationFrame.EventType.SAFE_TO_CLOSE_PRIOR_CHANNEL,
                             )
+                            newClientFramed.sendFrame(GARBAGE_FRAME)
                         }
 
                     val result = server.await()
@@ -437,6 +444,231 @@ class BandwidthUpgradeOrchestratorTest {
                     assertThat(result.medium).isEqualTo(Medium.BLE)
                     assertThat(result.fallbackChannelUsable).isFalse()
                 }
+            }
+        }
+
+    @Test
+    fun `server failure after intro ack without a peer LAST_WRITE marks fallback channel unusable`() =
+        runBlocking {
+            withTimeout(WALLCLOCK_TIMEOUT_MILLIS) {
+                val (oldClientSocket, oldServerSocket) = connectedSocketPair()
+                val (newClientSocket, newServerSocket) = connectedSocketPair()
+                val oldClientChannel =
+                    SecureChannel(
+                        FramedConnection(oldClientSocket),
+                        freshSessionKeys(D2DRole.CLIENT),
+                        SecureRandom(),
+                    )
+                val oldServerChannel =
+                    SecureChannel(
+                        FramedConnection(oldServerSocket),
+                        freshSessionKeys(D2DRole.SERVER),
+                        SecureRandom(),
+                    )
+                val newClientFramed = FramedConnection(newClientSocket)
+                val registry =
+                    MediumRegistry(
+                        providers = listOf(serverProvider(newServerSocket)),
+                        ladder = MediumLadder(listOf(Medium.WIFI_DIRECT)),
+                    )
+
+                coroutineScope {
+                    val server =
+                        async {
+                            BandwidthUpgradeOrchestrator.runServerUpgradeIfAvailable(
+                                oldChannel = oldServerChannel,
+                                currentMedium = Medium.BLE,
+                                mediumRegistry = registry,
+                                peerSupportedMediums = setOf(Medium.WIFI_DIRECT),
+                                peerEndpointId = ENDPOINT_ID,
+                                logger = {},
+                            )
+                        }
+                    val client =
+                        async {
+                            oldClientChannel.receiveOfflineFrame().assertUpgradeEvent(
+                                BandwidthUpgradeNegotiationFrame.EventType.UPGRADE_PATH_AVAILABLE,
+                            )
+                            newClientFramed.sendFrame(
+                                BandwidthUpgradeFrames.clientIntroduction(ENDPOINT_ID).toByteArray(),
+                            )
+                            newClientFramed.receiveRawOfflineFrame().assertUpgradeEvent(
+                                BandwidthUpgradeNegotiationFrame.EventType.CLIENT_INTRODUCTION_ACK,
+                            )
+                            oldClientChannel.receiveOfflineFrame().assertUpgradeEvent(
+                                BandwidthUpgradeNegotiationFrame.EventType.LAST_WRITE_TO_PRIOR_CHANNEL,
+                            )
+                            // Only UPGRADE_FAILURE is the peer declining the swap;
+                            // any other negotiation event where LAST_WRITE belongs
+                            // is still a broken exchange past the commitment
+                            // point and stays terminal.
+                            oldClientChannel.sendOfflineFrame(BandwidthUpgradeFrames.safeToClosePriorChannel())
+                        }
+
+                    val result = server.await()
+                    client.await()
+
+                    assertThat(result.channel).isSameInstanceAs(oldServerChannel)
+                    assertThat(result.fallbackChannelUsable).isFalse()
+                }
+            }
+        }
+
+    @Test
+    fun `server keeps the prior channel usable when the peer answers the intro ack with UPGRADE_FAILURE`() =
+        runBlocking {
+            withTimeout(WALLCLOCK_TIMEOUT_MILLIS) {
+                val (oldClientSocket, oldServerSocket) = connectedSocketPair()
+                val (newClientSocket, newServerSocket) = connectedSocketPair()
+                val oldClientChannel =
+                    SecureChannel(
+                        FramedConnection(oldClientSocket),
+                        freshSessionKeys(D2DRole.CLIENT),
+                        SecureRandom(),
+                    )
+                val oldServerChannel =
+                    SecureChannel(
+                        FramedConnection(oldServerSocket),
+                        freshSessionKeys(D2DRole.SERVER),
+                        SecureRandom(),
+                    )
+                val newClientFramed = FramedConnection(newClientSocket)
+                val provider = CountingServerProvider(newServerSocket)
+                val registry =
+                    MediumRegistry(
+                        providers = listOf(provider),
+                        ladder = MediumLadder(listOf(Medium.WIFI_DIRECT)),
+                    )
+                val logs = Collections.synchronizedList(mutableListOf<String>())
+                val applicationFrame = keepAliveFrame()
+                val afterFallbackFrame = keepAliveFrame(ack = true)
+
+                coroutineScope {
+                    val server =
+                        async {
+                            BandwidthUpgradeOrchestrator.runServerUpgradeIfAvailable(
+                                oldChannel = oldServerChannel,
+                                currentMedium = Medium.BLE_L2CAP,
+                                mediumRegistry = registry,
+                                peerSupportedMediums = setOf(Medium.WIFI_DIRECT),
+                                peerEndpointId = ENDPOINT_ID,
+                                logger = logs::add,
+                            )
+                        }
+                    val client =
+                        async {
+                            oldClientChannel.receiveOfflineFrame().assertUpgradeEvent(
+                                BandwidthUpgradeNegotiationFrame.EventType.UPGRADE_PATH_AVAILABLE,
+                            )
+                            newClientFramed.sendFrame(
+                                BandwidthUpgradeFrames.clientIntroduction(ENDPOINT_ID).toByteArray(),
+                            )
+                            newClientFramed.receiveRawOfflineFrame().assertUpgradeEvent(
+                                BandwidthUpgradeNegotiationFrame.EventType.CLIENT_INTRODUCTION_ACK,
+                            )
+                            // #354 field order: an application frame, then
+                            // UPGRADE_FAILURE where LAST_WRITE belongs. The peer
+                            // reverted and keeps using the prior channel.
+                            oldClientChannel.sendOfflineFrame(applicationFrame)
+                            oldClientChannel.sendOfflineFrame(
+                                BandwidthUpgradeFrames.upgradeFailure(Medium.WIFI_DIRECT),
+                            )
+                            oldClientChannel.receiveOfflineFrame().assertUpgradeEvent(
+                                BandwidthUpgradeNegotiationFrame.EventType.LAST_WRITE_TO_PRIOR_CHANNEL,
+                            )
+                        }
+
+                    val result = server.await()
+                    client.await()
+
+                    assertThat(result.channel).isSameInstanceAs(oldServerChannel)
+                    assertThat(result.medium).isEqualTo(Medium.BLE_L2CAP)
+                    assertThat(result.fallbackChannelUsable).isTrue()
+                    assertThat(result.bufferedFrames).containsExactly(applicationFrame)
+                    assertThat(newServerSocket.isClosed).isTrue()
+                    assertThat(provider.cancelCalls.get()).isEqualTo(1)
+
+                    // The prior channel keeps working in both directions with
+                    // the SecureMessage sequence numbers still aligned.
+                    oldClientChannel.sendOfflineFrame(afterFallbackFrame)
+                    assertThat(oldServerChannel.receiveOfflineFrame()).isEqualTo(afterFallbackFrame)
+                    oldServerChannel.sendOfflineFrame(applicationFrame)
+                    assertThat(oldClientChannel.receiveOfflineFrame()).isEqualTo(applicationFrame)
+                }
+
+                assertThat(logs.joinToString("\n"))
+                    .contains("server peer reported UPGRADE_FAILURE for WIFI_DIRECT instead of LAST_WRITE")
+            }
+        }
+
+    @Test
+    fun `client keeps the prior channel usable when the peer answers with UPGRADE_FAILURE instead of LAST_WRITE`() =
+        runBlocking {
+            withTimeout(WALLCLOCK_TIMEOUT_MILLIS) {
+                val (oldClientSocket, oldServerSocket) = connectedSocketPair()
+                val (newClientSocket, newServerSocket) = connectedSocketPair()
+                val oldClientChannel =
+                    SecureChannel(
+                        FramedConnection(oldClientSocket),
+                        freshSessionKeys(D2DRole.CLIENT),
+                        SecureRandom(),
+                    )
+                val oldServerChannel =
+                    SecureChannel(
+                        FramedConnection(oldServerSocket),
+                        freshSessionKeys(D2DRole.SERVER),
+                        SecureRandom(),
+                    )
+                val newServerFramed = FramedConnection(newServerSocket)
+                val registry =
+                    MediumRegistry(
+                        providers = listOf(clientProvider(newClientSocket)),
+                        ladder = MediumLadder(listOf(Medium.WIFI_DIRECT)),
+                    )
+                val logs = Collections.synchronizedList(mutableListOf<String>())
+                val applicationFrame = keepAliveFrame()
+
+                coroutineScope {
+                    val peer =
+                        async {
+                            newServerFramed.receiveRawOfflineFrame().assertUpgradeEvent(
+                                BandwidthUpgradeNegotiationFrame.EventType.CLIENT_INTRODUCTION,
+                            )
+                            newServerFramed.sendFrame(
+                                BandwidthUpgradeFrames.clientIntroductionAck().toByteArray(),
+                            )
+                            oldServerChannel.sendOfflineFrame(applicationFrame)
+                            oldServerChannel.sendOfflineFrame(
+                                BandwidthUpgradeFrames.upgradeFailure(Medium.WIFI_DIRECT),
+                            )
+                            oldServerChannel.receiveOfflineFrame().assertUpgradeEvent(
+                                BandwidthUpgradeNegotiationFrame.EventType.LAST_WRITE_TO_PRIOR_CHANNEL,
+                            )
+                        }
+
+                    val result =
+                        BandwidthUpgradeOrchestrator.runClientUpgradeFromOffer(
+                            oldChannel = oldClientChannel,
+                            currentMedium = Medium.BLUETOOTH,
+                            offer = BandwidthUpgradeFrames.upgradePathAvailable(wifiDirectCredentials()),
+                            mediumRegistry = registry,
+                            endpointId = ENDPOINT_ID,
+                            logger = logs::add,
+                        )
+                    peer.await()
+
+                    assertThat(result.channel).isSameInstanceAs(oldClientChannel)
+                    assertThat(result.medium).isEqualTo(Medium.BLUETOOTH)
+                    assertThat(result.fallbackChannelUsable).isTrue()
+                    assertThat(result.bufferedFrames).containsExactly(applicationFrame)
+                    assertThat(newClientSocket.isClosed).isTrue()
+
+                    oldServerChannel.sendOfflineFrame(applicationFrame)
+                    assertThat(oldClientChannel.receiveOfflineFrame()).isEqualTo(applicationFrame)
+                }
+
+                assertThat(logs.joinToString("\n"))
+                    .contains("client peer reported UPGRADE_FAILURE for WIFI_DIRECT instead of LAST_WRITE")
             }
         }
 
@@ -526,6 +758,26 @@ class BandwidthUpgradeOrchestratorTest {
         }
     }
 
+    /** Server-side provider handing out [socket] that counts listener releases. */
+    private class CountingServerProvider(
+        private val socket: Socket,
+    ) : MediumProvider {
+        override val medium: Medium = Medium.WIFI_DIRECT
+        val cancelCalls = AtomicInteger()
+
+        override fun isSupported(): Boolean = true
+
+        override suspend fun prepareUpgrade(): UpgradePathCredentials =
+            UpgradePathCredentials.Generic(Medium.WIFI_DIRECT)
+
+        override suspend fun acceptUpgrade(): UpgradedTransport =
+            UpgradedTransport.SocketBacked(Medium.WIFI_DIRECT, socket)
+
+        override fun cancelPendingUpgrade() {
+            cancelCalls.incrementAndGet()
+        }
+    }
+
     private fun clientProvider(socket: Socket): MediumProvider =
         object : MediumProvider {
             override val medium: Medium = Medium.WIFI_DIRECT
@@ -575,7 +827,7 @@ class BandwidthUpgradeOrchestratorTest {
         return D2DKeyDerivation.derive(dhs, clientInit, serverInit, role)
     }
 
-    private fun keepAliveFrame(): OfflineFrame =
+    private fun keepAliveFrame(ack: Boolean = false): OfflineFrame =
         OfflineFrame
             .newBuilder()
             .setVersion(OfflineFrame.Version.V1)
@@ -583,7 +835,7 @@ class BandwidthUpgradeOrchestratorTest {
                 V1Frame
                     .newBuilder()
                     .setType(V1Frame.FrameType.KEEP_ALIVE)
-                    .setKeepAlive(KeepAliveFrame.newBuilder().setAck(false)),
+                    .setKeepAlive(KeepAliveFrame.newBuilder().setAck(ack)),
             ).build()
 
     private suspend fun FramedConnection.receiveRawOfflineFrame(): OfflineFrame = OfflineFrame.parseFrom(receiveFrame())
@@ -597,5 +849,8 @@ class BandwidthUpgradeOrchestratorTest {
         const val ENDPOINT_ID = "ABCD"
         const val WALLCLOCK_TIMEOUT_MILLIS = 7_000L
         const val SHORT_ACCEPT_TIMEOUT_MILLIS = 300L
+
+        /** Bytes that do not decode as a SecureMessage: a broken upgraded channel. */
+        val GARBAGE_FRAME = byteArrayOf(0x7F, 0x00, 0x13, 0x37)
     }
 }
