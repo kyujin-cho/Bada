@@ -45,7 +45,7 @@ internal object LocalShareForwarding {
     }
 
     fun sharedUrl(text: CharSequence?): String? {
-        val matches = linkPattern.findAll(text.orEmpty()).take(2).toList()
+        val matches = linkPattern.findAll(text ?: "").take(2).toList()
         val candidate = matches.singleOrNull()?.value ?: return null
         return candidate.takeIf { webUri(it) != null }
     }
