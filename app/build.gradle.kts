@@ -136,6 +136,7 @@ android {
     signingConfigs {
         if (devBuildNumber != null) {
             getByName("debug") {
+                storeType = "PKCS12"
                 storeFile = file(requireNotNull(devKeystore))
                 storePassword = requireNotNull(devKeystorePassword)
                 keyAlias = "bada-dev"
