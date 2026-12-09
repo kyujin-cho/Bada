@@ -1,0 +1,35 @@
+name: Bada Dev APK
+
+on:
+  push:
+    branches: [feature/local-share-forwarding]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        run: ./gradlew :app:assembleGithubDebug --stacktrace
+      - name: Prepare APK
+        run: |
+          mkdir -p dist
+          mapfile -t apks < <(find app/build/outputs/apk/github/debug -maxdepth 1 -name '*.apk' -type f)
+          test "${#apks[@]}" -eq 1
+          cp "${apks[0]}" dist/Bada-Dev.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bada-Dev
+          path: dist/Bada-Dev.apk
+          if-no-files-found: error
+          retention-days: 30
