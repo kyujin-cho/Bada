@@ -60,6 +60,18 @@ fun releaseSigningInputs(releaseTaskRequested: Boolean): ReleaseSigningInputs? {
 
 val releaseSigningInputs = releaseSigningInputs(isReleaseTaskRequested())
 
+// The fork's CI dev channel is explicitly enabled by a monotonically increasing run number.
+val devBuildNumber = providers.environmentVariable("BADA_DEV_BUILD_NUMBER").orNull?.toInt()
+val devKeystore = providers.environmentVariable("BADA_DEV_KEYSTORE").orNull
+val devKeystorePassword = providers.environmentVariable("BADA_DEV_KEYSTORE_PASSWORD").orNull
+if (devBuildNumber != null) {
+    require(devBuildNumber in 1..29_999_999) { "Invalid dev build number" }
+    require(!devKeystore.isNullOrBlank() && !devKeystorePassword.isNullOrBlank()) {
+        "The dev update channel requires a persistent signing key"
+    }
+}
+
+
 android {
     namespace = "dev.bluehouse.bada"
     compileSdk =
@@ -77,8 +89,10 @@ android {
             libs.versions.targetSdk
                 .get()
                 .toInt()
-        versionCode = 2026112301
-        versionName = "20261123.01"
+        versionCode = if (devBuildNumber != null) 2_027_000_000 + devBuildNumber else 2026112301
+        versionName = if (devBuildNumber != null) "dev-" + devBuildNumber.toString().padStart(10, '0') else "20261123.01"
+
+        buildConfigField("boolean", "DEV_UPDATE_CHANNEL", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -120,6 +134,14 @@ android {
     }
 
     signingConfigs {
+        if (devBuildNumber != null) {
+            getByName("debug") {
+                storeFile = file(requireNotNull(devKeystore))
+                storePassword = requireNotNull(devKeystorePassword)
+                keyAlias = "bada-dev"
+                keyPassword = requireNotNull(devKeystorePassword)
+            }
+        }
         if (releaseSigningInputs != null) {
             create("release") {
                 storeFile = file(releaseSigningInputs.keystoreFile)
@@ -134,6 +156,9 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             isDebuggable = true
+            if (devBuildNumber != null) {
+                buildConfigField("boolean", "DEV_UPDATE_CHANNEL", "true")
+            }
         }
         release {
             isMinifyEnabled = false
