@@ -77,7 +77,7 @@ internal object UpdateRepository {
                             .from(context)
                             .saveLatestRelease(release.version, release.releaseUrl)
                         if (UpdateVersions.isNewer(release.version, BuildConfig.VERSION_NAME)) {
-                            UpdateState.UpdateAvailable(release.version, release.releaseUrl)
+                            UpdateState.UpdateAvailable(release.version, release.releaseUrl, release.apkAssetUrl)
                         } else {
                             UpdateState.UpToDate(BuildConfig.VERSION_NAME)
                         }
