@@ -5,6 +5,7 @@
  */
 package dev.bluehouse.bada.update
 
+import dev.bluehouse.bada.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -35,6 +36,9 @@ internal object UpdateChecker {
      */
     private const val RELEASES_LATEST_URL =
         "https://api.github.com/repos/kyujin-cho/Bada/releases/latest"
+    private const val DEV_RELEASES_URL =
+        "https://api.github.com/repos/johnrigler/Bada/releases?per_page=30"
+    private val devTag = Regex("bada-dev-[0-9]{10}")
     private const val USER_AGENT = "Bada-Android-UpdateChecker"
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 10_000
@@ -49,6 +53,9 @@ internal object UpdateChecker {
                         error("GitHub releases query failed: HTTP $responseCode")
                     }
                     val body = connection.inputStream.bufferedReader().use { it.readText() }
+                    if (BuildConfig.DEV_UPDATE_CHANNEL) {
+                        return@runCatching parseDevReleases(JSONArray(body))
+                    }
                     val json = JSONObject(body)
                     if (json.optBoolean("draft", false)) {
                         error("Latest release is a draft; skipping")
@@ -98,8 +105,28 @@ internal object UpdateChecker {
                     }
             }.orEmpty()
 
+    // GitHub /releases/latest excludes prereleases; only our versioned dev tags qualify.
+    private fun parseDevReleases(releases: JSONArray): LatestRelease =
+        (0 until releases.length())
+            .mapNotNull { releases.optJSONObject(it) }
+            .filter {
+                !it.optBoolean("draft") && it.optBoolean("prerelease") &&
+                    devTag.matches(it.optString("tag_name"))
+            }
+            .mapNotNull { release ->
+                val tag = release.optString("tag_name")
+                val version = tag.removePrefix("bada-")
+                val name = "Bada-Dev-$version.apk"
+                val expectedUrl = "https://github.com/johnrigler/Bada/releases/download/$tag/$name"
+                val apk = parseAssets(release.optJSONArray("assets")).firstOrNull {
+                    it.name == name && it.url == expectedUrl
+                } ?: return@mapNotNull null
+                LatestRelease(version, release.optString("html_url"), apk.url)
+            }
+            .maxByOrNull { it.version } ?: error("No signed Bada Dev release is available")
+
     private fun openConnection(): HttpURLConnection {
-        val connection = URL(RELEASES_LATEST_URL).openConnection() as HttpURLConnection
+        val connection = URL(if (BuildConfig.DEV_UPDATE_CHANNEL) DEV_RELEASES_URL else RELEASES_LATEST_URL).openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = READ_TIMEOUT_MS
