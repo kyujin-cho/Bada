@@ -147,9 +147,10 @@ internal class CheckForUpdatesActivity : AppCompatActivity() {
                         this, state.latestVersion, state.releaseUrl, state.apkAssetUrl,
                     )
                 } else null
-                if (action != null) {
+                val pending = action?.actionIntent
+                if (pending != null) {
                     try {
-                        action.actionIntent.send()
+                        pending.send()
                     } catch (_: android.app.PendingIntent.CanceledException) {
                         openReleasePage(state.releaseUrl)
                     }
