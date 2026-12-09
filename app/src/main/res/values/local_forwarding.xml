@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_forwarding_title">Local URL forwarding</string>
+    <string name="local_forwarding_description">When enabled, sharing a single web link to Bada opens your chosen web address instead of the nearby-device picker. Use {url} in the query or fragment. Only enable a destination you trust. Files and other text still use nearby sharing.</string>
+    <string name="local_forwarding_hint">https://example.org/?url={url}</string>
+    <string name="local_forwarding_save">Enable</string>
+    <string name="local_forwarding_disable">Disable</string>
+    <string name="local_forwarding_invalid">Enter an HTTP(S) URL with exactly one {url} in its query or fragment.</string>
+</resources>
