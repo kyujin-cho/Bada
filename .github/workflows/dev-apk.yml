@@ -6,7 +6,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: bada-dev-release
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -19,17 +23,58 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
-        run: ./gradlew :app:assembleGithubDebug --stacktrace
-      - name: Prepare APK
+      - name: Prepare persistent dev signing key
+        env:
+          KEY_B64: ${{ secrets.BADA_DEV_KEYSTORE_B64 }}
+          KEY_PASSWORD: ${{ secrets.BADA_DEV_KEYSTORE_PASSWORD }}
         run: |
+          set -euo pipefail
+          if [ -z "$KEY_B64" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Configure BADA_DEV_KEYSTORE_B64 and BADA_DEV_KEYSTORE_PASSWORD repository secrets before publishing dev builds."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/bada-dev.p12"
+          keytool -list -keystore "$RUNNER_TEMP/bada-dev.p12" -storetype PKCS12 -storepass:env KEY_PASSWORD -alias bada-dev >/dev/null
+      - name: Build signed dev APK
+        env:
+          BADA_DEV_BUILD_NUMBER: ${{ github.run_number }}
+          BADA_DEV_KEYSTORE: ${{ runner.temp }}/bada-dev.p12
+          BADA_DEV_KEYSTORE_PASSWORD: ${{ secrets.BADA_DEV_KEYSTORE_PASSWORD }}
+        run: ./gradlew :app:assembleGithubDebug --stacktrace
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bada-dev.p12"
+      - name: Prepare APK
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
           mkdir -p dist
           mapfile -t apks < <(find app/build/outputs/apk/github/debug -maxdepth 1 -name '*.apk' -type f)
           test "${#apks[@]}" -eq 1
-          cp "${apks[0]}" dist/Bada-Dev.apk
+          version=$(printf 'dev-%010d' "$GITHUB_RUN_NUMBER")
+          apk="dist/Bada-Dev-$version.apk"
+          cp "${apks[0]}" "$apk"
+          printf 'version=%s\napk=%s\n' "$version" "$apk" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: Bada-Dev
-          path: dist/Bada-Dev.apk
+          path: dist/*.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish dev prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.apk.outputs.version }}
+          APK: ${{ steps.apk.outputs.apk }}
+        run: |
+          set -euo pipefail
+          tag="bada-$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Dev release already exists; not replacing a published version."
+            exit 0
+          fi
+          gh release create "$tag" "$APK" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Bada Dev $VERSION" --notes "Dev build $GITHUB_RUN_NUMBER, commit $GITHUB_SHA."
