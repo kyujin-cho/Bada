@@ -341,9 +341,15 @@
         -->
         <activity
             android:name=".send.SendActivity"
+            android:exported="false"
+            android:label="@string/send_activity_label"
+            android:theme="@style/Theme.Bada.SendSheet" />
+
+        <activity
+            android:name=".send.ShareDispatchActivity"
             android:exported="true"
             android:label="@string/send_activity_label"
-            android:theme="@style/Theme.Bada.SendSheet">
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

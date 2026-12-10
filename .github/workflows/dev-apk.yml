@@ -1,0 +1,165 @@
+name: Bada Dev APK
+
+on:
+  push:
+    branches: [feature/local-share-forwarding]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bada-dev-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/feature/local-share-forwarding'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build versioned unsigned dev APK
+        env:
+          BADA_DEV_BUILD_NUMBER: ${{ github.run_number }}
+        run: bash scripts/build-dev.sh unsigned
+      - name: Align and verify unsigned artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          mapfile -t apks < <(find app/build/outputs/apk/github/debug -maxdepth 1 -name '*.apk' -type f)
+          test "${#apks[@]}" -eq 1
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK missing}}"
+          tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          test -x "$tools/zipalign"
+          test -x "$tools/apksigner"
+          if "$tools/apksigner" verify "${apks[0]}" >/dev/null 2>&1; then
+            echo 'Unexpected signed APK; refusing export' >&2
+            exit 1
+          fi
+          "$tools/zipalign" -P 16 -f 4 "${apks[0]}" dist/Bada-Dev-unsigned.apk
+          "$tools/zipalign" -c -P 16 4 dist/Bada-Dev-unsigned.apk
+          printf '%s\n%s\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" > dist/build.txt
+          (cd dist && sha256sum Bada-Dev-unsigned.apk build.txt > SHA256SUMS)
+          echo '### Unsigned Bada Dev APK ready for isolated signing job' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bada-Dev-unsigned
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/feature/local-share-forwarding' && github.repository == 'johnrigler/Bada'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      # No checkout or Gradle execution in the signing job.
+      - uses: actions/download-artifact@v4
+        with:
+          name: Bada-Dev-unsigned
+          path: dist
+      - name: Verify build and check release ordering
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c SHA256SUMS
+          test "$(cat build.txt)" = "$(printf '%s\n%s' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER")"
+          version=$(printf 'dev-%010d' "$GITHUB_RUN_NUMBER")
+          tag="bada-$version"
+          latest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == true and (.tag_name | test("^bada-dev-[0-9]{10}$"))) | .tag_name' | LC_ALL=C sort | tail -1)
+          if [[ -n "$latest" && ! "$tag" > "$latest" ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "Existing dev release $latest is equal or newer; skipping."
+          else
+            printf 'publish=true\ntag=%s\nversion=%s\nprevious=%s\n' "$tag" "$version" "$latest" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Sign and verify dev APK
+        if: steps.release.outputs.publish == 'true'
+        env:
+          KEY_B64: ${{ secrets.BADA_DEV_KEYSTORE_B64 }}
+          KEY_PASSWORD: ${{ secrets.BADA_DEV_KEYSTORE_PASSWORD }}
+          VERSION: ${{ steps.release.outputs.version }}
+          PREVIOUS: ${{ steps.release.outputs.previous }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$KEY_B64" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Set BADA_DEV_KEYSTORE_B64 and BADA_DEV_KEYSTORE_PASSWORD using your existing Bada Dev key."
+            exit 1
+          fi
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          printf '%s' "$KEY_B64" | base64 -d > "$work/dev.p12"
+          unset KEY_B64
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK missing}}"
+          tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/zipalign" -c -P 16 4 dist/Bada-Dev-unsigned.apk
+          apk="dist/Bada-Dev-$VERSION.apk"
+          "$tools/apksigner" sign --ks "$work/dev.p12" --ks-type PKCS12 --ks-key-alias bada-dev --ks-pass env:KEY_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" dist/Bada-Dev-unsigned.apk
+          rm -f "$work/dev.p12"
+          unset KEY_PASSWORD
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          fingerprint() {
+            local report digest
+            report=$("$tools/apksigner" verify --verbose --print-certs "$1") || return 1
+            # Android build-tools 37 changed the signer label (e.g. "V3.0 Signer:").
+            # Accept either format, but require one signer and one unique SHA-256 digest.
+            if ! printf '%s\n' "$report" | grep -Eq '^Number of signers: 1[[:space:]]*$'; then
+              echo "Expected exactly one APK signer" >&2
+              return 1
+            fi
+            digest=$(printf '%s\n' "$report" | sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: ([[:xdigit:]]{64})[[:space:]]*$/\2/p' | tr '[:upper:]' '[:lower:]' | LC_ALL=C sort -u)
+            if [[ ! "$digest" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "Could not extract a single verified certificate fingerprint" >&2
+              return 1
+            fi
+            printf '%s\n' "$digest"
+          }
+          if [[ -n "$PREVIOUS" ]]; then
+            old="Bada-Dev-${PREVIOUS#bada-}.apk"
+            gh release download "$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern "$old" --dir "$work"
+            old_cert=$(fingerprint "$work/$old")
+            new_cert=$(fingerprint "$apk")
+            if [[ -z "$old_cert" || "$old_cert" != "$new_cert" ]]; then
+              echo "::error::Signing certificate differs from the last published dev APK; refusing publication."
+              exit 1
+            fi
+          fi
+          (cd dist && sha256sum "Bada-Dev-$VERSION.apk" > "Bada-Dev-$VERSION.apk.sha256")
+      - name: Publish versioned dev prerelease
+        if: steps.release.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+          TAG: ${{ steps.release.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" "dist/Bada-Dev-$VERSION.apk" "dist/Bada-Dev-$VERSION.apk.sha256" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Bada Dev $VERSION" --notes "CI-signed dev build $GITHUB_RUN_NUMBER, commit $GITHUB_SHA."
+          echo "### Published Bada Dev $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
