@@ -15,8 +15,6 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ProcessLifecycleOwner
 import dev.bluehouse.bada.R
 import dev.bluehouse.bada.protocol.connection.ReceivedItem
 import java.nio.ByteBuffer
@@ -28,7 +26,7 @@ internal object ReceivedUrlForwarding {
     private const val MAX_TEXT_BYTES = 8192
     private const val NOTIFICATION_ID = 0x4255524c
 
-    fun onCompleted(context: Context, items: List<ReceivedItem>) {
+    fun onCompleted(context: Context, items: List<ReceivedItem>, foreground: Boolean) {
         val text = items.singleOrNull() as? ReceivedItem.Text ?: return
         if (text.data.size > MAX_TEXT_BYTES) return
         val decoded = runCatching {
@@ -45,7 +43,6 @@ internal object ReceivedUrlForwarding {
 
         // Background activity starts may be silently blocked by Android.
         // Always retain a tap-to-open notification for a background receive.
-        val foreground = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         val locked = context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true
         if (!foreground || locked) postOpenNotification(context, open)
         if (!locked) {
