@@ -3,6 +3,10 @@ name: Bada Dev APK
 on:
   push:
     branches: [feature/local-share-forwarding]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE*'
   workflow_dispatch:
 
 permissions:
@@ -23,7 +27,22 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Check whether dev release signing is configured
+        id: signing
+        env:
+          KEY_B64: ${{ secrets.BADA_DEV_KEYSTORE_B64 }}
+          KEY_PASSWORD: ${{ secrets.BADA_DEV_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEY_B64" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::Dev release NOT published: persistent signing secrets are missing. Running build verification only.'
+            echo '### Dev release blocked: persistent signing secrets missing' >> "$GITHUB_STEP_SUMMARY"
+            echo 'No update APK will be published. The ordinary debug build is a compilation check only.' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Prepare persistent dev signing key
+        if: steps.signing.outputs.ready == 'true'
         env:
           KEY_B64: ${{ secrets.BADA_DEV_KEYSTORE_B64 }}
           KEY_PASSWORD: ${{ secrets.BADA_DEV_KEYSTORE_PASSWORD }}
@@ -37,15 +56,20 @@ jobs:
           printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/bada-dev.p12"
           keytool -list -keystore "$RUNNER_TEMP/bada-dev.p12" -storetype PKCS12 -storepass:env KEY_PASSWORD -alias bada-dev >/dev/null
       - name: Build signed dev APK
+        if: steps.signing.outputs.ready == 'true'
         env:
           BADA_DEV_BUILD_NUMBER: ${{ github.run_number }}
           BADA_DEV_KEYSTORE: ${{ runner.temp }}/bada-dev.p12
           BADA_DEV_KEYSTORE_PASSWORD: ${{ secrets.BADA_DEV_KEYSTORE_PASSWORD }}
-        run: ./gradlew :app:assembleGithubDebug --stacktrace
+        run: bash scripts/build-dev.sh signed
+      - name: Verify ordinary debug build (no update publication)
+        if: steps.signing.outputs.ready == 'false'
+        run: bash scripts/build-dev.sh check
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/bada-dev.p12"
       - name: Prepare APK
+        if: steps.signing.outputs.ready == 'true'
         id: apk
         shell: bash
         run: |
@@ -58,12 +82,14 @@ jobs:
           cp "${apks[0]}" "$apk"
           printf 'version=%s\napk=%s\n' "$version" "$apk" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.ready == 'true'
         with:
           name: Bada-Dev
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 30
       - name: Publish dev prerelease
+        if: steps.signing.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.apk.outputs.version }}
