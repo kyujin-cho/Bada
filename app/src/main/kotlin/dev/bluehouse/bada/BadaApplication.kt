@@ -46,8 +46,8 @@ class BadaApplication : Application() {
         super.onCreate()
         ReceiverForegroundService.openAppTarget = MainActivity::class.java
         ReceiverForegroundService.consentTrampolineTarget = ConsentTrampolineActivity::class.java
-        ReceiverForegroundService.completedReceiveHandler = { items ->
-            ReceivedUrlForwarding.onCompleted(this, items)
+        ReceiverForegroundService.completedReceiveHandler = { items, foreground ->
+            ReceivedUrlForwarding.onCompleted(this, items, foreground)
         }
         // Must match where BugReportCollector reads the log back from
         // (getExternalFilesDir(null)); a filesDir fallback would write logs
