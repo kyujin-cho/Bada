@@ -123,7 +123,20 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs "$apk"
           "$tools/zipalign" -c -P 16 4 "$apk"
           fingerprint() {
-            "$tools/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'
+            local report digest
+            report=$("$tools/apksigner" verify --verbose --print-certs "$1") || return 1
+            # Android build-tools 37 changed the signer label (e.g. "V3.0 Signer:").
+            # Accept either format, but require one signer and one unique SHA-256 digest.
+            if ! printf '%s\n' "$report" | grep -Eq '^Number of signers: 1[[:space:]]*$'; then
+              echo "Expected exactly one APK signer" >&2
+              return 1
+            fi
+            digest=$(printf '%s\n' "$report" | sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: ([[:xdigit:]]{64})[[:space:]]*$/\2/p' | tr '[:upper:]' '[:lower:]' | LC_ALL=C sort -u)
+            if [[ ! "$digest" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "Could not extract a single verified certificate fingerprint" >&2
+              return 1
+            fi
+            printf '%s\n' "$digest"
           }
           if [[ -n "$PREVIOUS" ]]; then
             old="Bada-Dev-${PREVIOUS#bada-}.apk"
