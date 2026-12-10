@@ -1186,6 +1186,19 @@ public class SendActivity : AppCompatActivity() {
                         bleL2capBootstrapClient = null
                     }
                 renderTerminalStateMissedByCollector(connection, peer, lastRenderedState)
+                // A single URL share is a repeatable workflow: show the success
+                // receipt briefly, then release the sender session and return.
+                // Wait until the protocol run has returned before closing.
+                if (connection.state.value == OutboundConnectionState.Completed &&
+                    files.isEmpty() &&
+                    texts.size == 1 &&
+                    LocalShareForwarding.sharedUrl(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)) != null
+                ) {
+                    lifecycleScope.launch {
+                        delay(900L)
+                        if (!isFinishing && !isDestroyed) finish()
+                    }
+                }
                 outcome
             }
         }
