@@ -1,39 +1,40 @@
 # Bada Dev builds
 
-GitHub Actions compiles a versioned, aligned, unsigned APK and uploads the
-Bada-Dev-unsigned artifact with build metadata and SHA-256 checksums. It has
-read-only repository permission and never receives a signing key or publishes
-a release. Only the feature/local-share-forwarding branch is built by this
-workflow. Upstream main and stable workflows are unchanged.
+Pushes to `feature/local-share-forwarding` automatically build and publish a
+versioned Bada Dev prerelease. The read-only build job compiles an unsigned APK
+and verifies alignment. A separate publishing job downloads the artifact,
+checks build metadata and SHA-256 checksums, signs it with the persistent dev
+key, verifies the APK and compares the signing certificate to the previous
+dev release before publishing. Gradle never receives the signing credentials.
+Upstream main and stable workflows are unchanged.
 
-On a local machine with JDK 17 and Android SDK, use
-`bash scripts/build-dev.sh check` for a compilation check or set
-BADA_DEV_BUILD_NUMBER and run `bash scripts/build-dev.sh unsigned`.
-For a fully local build and signing, use `bash scripts/build-dev.sh signed`
-with BADA_DEV_BUILD_NUMBER, BADA_DEV_KEYSTORE, and BADA_DEV_KEYSTORE_PASSWORD.
+## One-time setup
 
-On Termux, install apksigner, openjdk-21 and gh, then authenticate with
-`gh auth login`. Keep the PKCS12 key (alias bada-dev) in
-~/.keys/bada-dev.p12, or set BADA_DEV_KEYSTORE to an existing local key.
-Never upload it or its password. Create it once with:
+Use the **same** PKCS12 signing key that signed your installed Bada Dev
+(alias `bada-dev`). The default local path is `~/.keys/bada-dev.p12`.
+
+With authenticated GitHub CLI in Termux:
 
 ```sh
-umask 077
-mkdir -p ~/.keys
-keytool -genkeypair -keystore ~/.keys/bada-dev.p12 -storetype PKCS12 \
-  -alias bada-dev -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Bada Dev"
+base64 -w0 "${BADA_DEV_KEYSTORE:-$HOME/.keys/bada-dev.p12}" |
+  gh secret set BADA_DEV_KEYSTORE_B64 -R johnrigler/Bada
+gh secret set BADA_DEV_KEYSTORE_PASSWORD -R johnrigler/Bada
+gh secret list -R johnrigler/Bada
 ```
 
-Back it up securely. If the installed app used a different signing key,
-preserve settings and reinstall once. To publish from the checkout:
+Enter the existing keystore password at the prompt. Never commit the key or
+password or paste them in chat. Keep a secure backup of the key. This setup
+trusts GitHub Actions and anyone authorized to modify its workflows with the
+dev signing key; do not use this key for stable Bada or any other app.
 
-```sh
-bash scripts/publish-dev.sh
-```
+After both secrets exist, rerun the latest dev workflow if necessary.
+Future changes need no local signing or git pull. Open Bada Dev's
+Check for updates screen and select Update. Android may ask for permission to
+install updates from Bada Dev.
 
-An optional Actions run ID selects a specific successful run. Review the
-commit, signing certificate and version before confirming publication.
-The script checks build metadata and checksums against GitHub run identity;
-this trusts GitHub's build infrastructure, not independent reproducibility.
-It signs locally, verifies the signed APK, and publishes a versioned
-prerelease with a checksum. No unsigned APK is published to Releases.
+## Optional local workflow
+
+The previous local build and signing scripts remain available:
+`bash scripts/build-dev.sh check`, `unsigned`, or `signed`, and
+`bash scripts/publish-dev.sh` for manual publication when CI signing is not
+available. Do not publish a version equal to or older than an existing release.
