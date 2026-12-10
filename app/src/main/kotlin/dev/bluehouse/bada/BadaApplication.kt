@@ -15,6 +15,7 @@ import androidx.work.WorkManager
 import dev.bluehouse.bada.consent.ConsentTrampolineActivity
 import dev.bluehouse.bada.discovery.diagnostics.DiagnosticLog
 import dev.bluehouse.bada.service.receiver.ReceiverForegroundService
+import dev.bluehouse.bada.send.ReceivedUrlForwarding
 import dev.bluehouse.bada.update.UpdateCheckWorker
 import dev.bluehouse.bada.update.UpdatePreferences
 import java.util.concurrent.TimeUnit
@@ -45,6 +46,9 @@ class BadaApplication : Application() {
         super.onCreate()
         ReceiverForegroundService.openAppTarget = MainActivity::class.java
         ReceiverForegroundService.consentTrampolineTarget = ConsentTrampolineActivity::class.java
+        ReceiverForegroundService.completedReceiveHandler = { items ->
+            ReceivedUrlForwarding.onCompleted(this, items)
+        }
         // Must match where BugReportCollector reads the log back from
         // (getExternalFilesDir(null)); a filesDir fallback would write logs
         // the collector never picks up.
