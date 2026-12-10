@@ -62,12 +62,16 @@ val releaseSigningInputs = releaseSigningInputs(isReleaseTaskRequested())
 
 // The fork's CI dev channel is explicitly enabled by a monotonically increasing run number.
 val devBuildNumber = providers.environmentVariable("BADA_DEV_BUILD_NUMBER").orNull?.toInt()
+val devUnsigned = providers.environmentVariable("BADA_DEV_UNSIGNED").orNull == "1"
+require(!devUnsigned || devBuildNumber != null) { "Unsigned dev builds require a build number" }
 val devKeystore = providers.environmentVariable("BADA_DEV_KEYSTORE").orNull
 val devKeystorePassword = providers.environmentVariable("BADA_DEV_KEYSTORE_PASSWORD").orNull
 if (devBuildNumber != null) {
     require(devBuildNumber in 1..29_999_999) { "Invalid dev build number" }
-    require(!devKeystore.isNullOrBlank() && !devKeystorePassword.isNullOrBlank()) {
-        "The dev update channel requires a persistent signing key"
+    if (devUnsigned) {
+        require(devKeystore.isNullOrBlank() && devKeystorePassword.isNullOrBlank()) { "Unsigned dev builds must not receive signing credentials" }
+    } else {
+        require(!devKeystore.isNullOrBlank() && !devKeystorePassword.isNullOrBlank()) { "Signed dev builds require a persistent signing key" }
     }
 }
 
@@ -134,7 +138,7 @@ android {
     }
 
     signingConfigs {
-        if (devBuildNumber != null) {
+        if (devBuildNumber != null && !devUnsigned) {
             getByName("debug") {
                 storeType = "PKCS12"
                 storeFile = file(requireNotNull(devKeystore))
@@ -157,6 +161,7 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             isDebuggable = true
+            if (devUnsigned) signingConfig = null
             if (devBuildNumber != null) {
                 buildConfigField("boolean", "DEV_UPDATE_CHANNEL", "true")
             }
