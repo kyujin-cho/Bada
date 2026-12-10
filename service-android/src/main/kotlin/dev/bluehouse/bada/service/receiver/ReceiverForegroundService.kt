@@ -780,7 +780,7 @@ public class ReceiverForegroundService : Service() {
                 val result = completion.result as? InboundResult.Completed ?: return@collect
                 runOnMainThread {
                     if (this@ReceiverForegroundService.session === session) {
-                        runCatching { completedReceiveHandler?.invoke(result.items) }
+                        runCatching { completedReceiveHandler?.invoke(result.items, appForegroundState?.isForeground == true) }
                             .onFailure { DiagnosticLog.w(INBOUND_DIAG_TAG, "Local receive forwarding failed", it) }
                     }
                 }
@@ -1220,7 +1220,7 @@ public class ReceiverForegroundService : Service() {
 
         /** App-layer hook for successfully received payloads. */
         @Volatile
-        public var completedReceiveHandler: ((List<ReceivedItem>) -> Unit)? = null
+        public var completedReceiveHandler: ((List<ReceivedItem>, Boolean) -> Unit)? = null
 
         /**
          * Process-wide override of the [SessionFactory]. Tests install
