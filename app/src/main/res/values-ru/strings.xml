@@ -93,9 +93,9 @@
     <string name="main_send_preview_photo_description">Предпросмотр недавнего фото из галереи</string>
 
     <!-- Receiver visibility controls. -->
-    <string name="main_always_visible_title">Всегда видимо</string>
+    <string name="main_always_visible_title">Всегда доступно</string>
     <string name="main_always_visible_subtitle">Оставлять устройство видимым по Wi-Fi, даже когда поблизости нет отправителя с Bluetooth-сигналом. Выключите, чтобы экономить заряд: приёмник будет появляться ненадолго, только пока отправитель выполняет поиск.</string>
-    <string name="main_always_visible_off_title">Видимо при поиске</string>
+    <string name="main_always_visible_off_title">Доступно при поиске</string>
     <string name="main_always_visible_caption_on">Любой поблизости может отправить мне файлы.</string>
     <string name="main_always_visible_caption_off">Активно, только пока устройство поблизости выполняет поиск по Bluetooth.</string>
     <string name="main_bug_report_title">Встряхните, чтобы сообщить об ошибке</string>
@@ -358,7 +358,7 @@
     <string name="consent_state_waiting_body">Ожидание устройства поблизости…</string>
 
     <!-- Quick Settings tile. -->
-    <string name="qs_tile_subtitle_on">Видимо</string>
+    <string name="qs_tile_subtitle_on">Доступно для обнаружения</string>
     <string name="qs_tile_subtitle_off">Выкл.</string>
     <string name="qs_tile_content_desc_on">Bada доступна устройствам поблизости</string>
     <string name="qs_tile_content_desc_off">Bada недоступна</string>
