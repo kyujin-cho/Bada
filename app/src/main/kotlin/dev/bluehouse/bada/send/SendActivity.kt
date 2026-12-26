@@ -1430,6 +1430,7 @@ public class SendActivity : AppCompatActivity() {
             binding.sendTerminalPreviewCard.visibility = View.GONE
             applyBlurredCardBackground(null)
         }
+        binding.sendDoneButton.post { binding.sendDoneButton.requestFocus() }
     }
 
     /**
@@ -1481,6 +1482,9 @@ public class SendActivity : AppCompatActivity() {
 
         // Surface the toast banner.
         showRejectionBanner(getString(R.string.send_phase_rejected_by_named, peerName))
+        binding.sendCancelButton.post {
+            (binding.sendPeerList.getChildAt(0) ?: binding.sendCancelButton).requestFocus()
+        }
     }
 
     private val rejectionBannerHideHandler = Handler(Looper.getMainLooper())
@@ -1547,6 +1551,9 @@ public class SendActivity : AppCompatActivity() {
      */
     private fun wireBottomSheet() {
         binding.sendSheetScrim.setOnClickListener { finish() }
+        // Keep the touch-outside dismiss scrim out of D-Pad / keyboard focus order (#363).
+        binding.sendSheetScrim.isFocusable = false
+        binding.sendSheetScrim.isFocusableInTouchMode = false
         binding.sendSheet.setOnDismiss { finish() }
         DraggableSheetLayout.applyBottomInset(
             binding.sendSheetRoot,
@@ -2093,6 +2100,7 @@ public class SendActivity : AppCompatActivity() {
             .setDuration(ENTER_DURATION_MS)
             .setInterpolator(OvershootInterpolator(OVERSHOOT_TENSION))
             .start()
+        binding.sendQrClose.post { binding.sendQrClose.requestFocus() }
     }
 
     /**
@@ -2192,6 +2200,7 @@ public class SendActivity : AppCompatActivity() {
                 // back on-screen. Pairs with the GONE in
                 // `onShowQrClicked`.
                 binding.sendShowQrButton.visibility = View.VISIBLE
+                binding.sendShowQrButton.post { binding.sendShowQrButton.requestFocus() }
             }.start()
     }
 

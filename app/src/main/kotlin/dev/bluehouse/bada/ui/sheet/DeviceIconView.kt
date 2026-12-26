@@ -51,6 +51,12 @@ public class DeviceIconView(
         val d = context.resources.displayMetrics.density
         orientation = VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
+        // Make each peer chip explicitly keyboard / D-Pad focusable across all
+        // supported API levels and show a rounded focus ring only when focused
+        // (transparent in touch mode, so touchscreen appearance is unchanged, #363).
+        isFocusable = true
+        isClickable = true
+        background = context.getDrawable(R.drawable.device_icon_focus_background)
         val pad = (8 * d).toInt()
         setPadding(pad, pad, pad, pad)
 

@@ -196,7 +196,11 @@ class ConsentTrampolineActivity : AppCompatActivity() {
      */
     private fun wireBottomSheet() {
         val sheet = findViewById<DraggableSheetLayout>(R.id.consent_sheet)
-        findViewById<View>(R.id.consent_sheet_scrim).setOnClickListener { finish() }
+        val scrim = findViewById<View>(R.id.consent_sheet_scrim)
+        scrim.setOnClickListener { finish() }
+        // Keep the touch-outside dismiss scrim out of D-Pad / keyboard focus order (#363).
+        scrim.isFocusable = false
+        scrim.isFocusableInTouchMode = false
         sheet.setOnDismiss { finish() }
         // Track the navigation-bar inset as OUTER bottom margin, not the
         // sheet padding the send sheet uses (applyBottomInset): the card
@@ -525,6 +529,11 @@ class ConsentTrampolineActivity : AppCompatActivity() {
         // with the FSM advancing past WaitingForUserConsent (e.g. the
         // peer cancelled while the user was reaching for the screen).
         renderItemList(list, entry.items)
+        // Guide non-touch (D-Pad / keyboard) focus onto the consent action row;
+        // no-op in touch mode because buttons are not focusableInTouchMode (#363).
+        findViewById<View>(R.id.consent_reject_button)?.let { button ->
+            button.post { button.requestFocus() }
+        }
     }
 
     /**
@@ -887,6 +896,7 @@ class ConsentTrampolineActivity : AppCompatActivity() {
             if (previewUri != null) {
                 bindCompletedPreview(previewUri)
             }
+            closeButton.post { closeButton.requestFocus() }
         }
     }
 
@@ -1149,7 +1159,9 @@ class ConsentTrampolineActivity : AppCompatActivity() {
             reasonView.visibility = View.VISIBLE
             reasonView.text = reason
         }
-        findViewById<Button>(R.id.consent_failed_close_button).setOnClickListener { finish() }
+        val closeButton = findViewById<Button>(R.id.consent_failed_close_button)
+        closeButton.setOnClickListener { finish() }
+        closeButton.post { closeButton.requestFocus() }
     }
 
     private fun beginPanelTransition() {
