@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Russian (`ru`) string overrides for :service-android. Mirrors every
+  user-visible string in `values/strings.xml` so receiver and consent
+  notifications render in Russian on a Russian-locale device while
+  every other locale falls back to the English originals.
+
+  Format placeholders (%1$s, %1$d, etc.) and escaped quotes are
+  preserved verbatim — translators only adjust the surrounding
+  prose. Pluralisation is still handled in code (no `<plurals>`
+  resources here yet); the segment strings below match what the
+  consent / progress notification builders interpolate.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Receiver foreground notification channel + body (#21). -->
+    <string name="receiver_notification_channel_name">Приёмник Quick Share</string>
+    <string name="receiver_notification_channel_description">Уведомление о состоянии, пока приложение ждёт входящие передачи Quick Share</string>
+    <string name="receiver_notification_title">Quick Share активен</string>
+    <string name="receiver_notification_text">Приём файлов поблизости…</string>
+    <string name="receiver_notification_text_with_ssid">Приём в сети «%1$s»</string>
+    <string name="receiver_notification_text_unknown_ssid">Приём в этой сети</string>
+
+    <!-- Consent notification (#22). -->
+    <string name="consent_notification_channel_name">Входящие запросы на передачу</string>
+    <string name="consent_notification_channel_description">Всплывающее уведомление, когда другое устройство хочет отправить вам файлы</string>
+    <string name="consent_notification_title_with_name">%1$s хочет поделиться</string>
+    <string name="consent_notification_title_unknown_sender">Устройство поблизости хочет поделиться</string>
+
+    <string name="consent_notification_summary_n_items" tools:ignore="PluralsCandidate">Элементов: %1$d (%2$s)</string>
+    <string name="consent_notification_summary_no_items">нет элементов</string>
+
+    <!-- Mixed-introduction summary (#40). -->
+    <string name="consent_notification_summary_kinds_with_size">%1$s (%2$s)</string>
+    <string name="consent_notification_segment_files" tools:ignore="PluralsCandidate">Файлов: %1$d</string>
+    <string name="consent_notification_segment_urls" tools:ignore="PluralsCandidate">URL: %1$d</string>
+    <string name="consent_notification_segment_addresses" tools:ignore="PluralsCandidate">Адресов: %1$d</string>
+    <string name="consent_notification_segment_phone_numbers" tools:ignore="PluralsCandidate">Телефонов: %1$d</string>
+    <string name="consent_notification_segment_texts" tools:ignore="PluralsCandidate">Текстов: %1$d</string>
+    <string name="consent_notification_segment_photos" tools:ignore="PluralsCandidate">Фото: %1$d</string>
+    <string name="consent_notification_segment_videos" tools:ignore="PluralsCandidate">Видео: %1$d</string>
+    <string name="consent_notification_pin_label">PIN</string>
+    <string name="consent_notification_filelist_item">%1$s · %2$s</string>
+    <string name="consent_notification_filelist_more" tools:ignore="PluralsCandidate">…и ещё %1$d</string>
+
+    <!-- Folder-receive summary (#39). -->
+    <string name="consent_notification_summary_folder" tools:ignore="PluralsCandidate">Папка «%1$s» (файлов: %2$d, %3$s)</string>
+
+    <string name="consent_notification_action_accept">Принять</string>
+    <string name="consent_notification_action_reject">Отклонить</string>
+
+    <!-- Transfer progress notification (#46). -->
+    <string name="transfer_progress_channel_name">Ход передачи</string>
+    <string name="transfer_progress_channel_description">Тихое уведомление о ходе текущих передач Quick Share</string>
+
+    <string name="transfer_progress_title_with_name">Приём от %1$s</string>
+    <string name="transfer_progress_title_unknown_sender">Приём файлов</string>
+
+    <string name="transfer_progress_body_size">%1$s из %2$s</string>
+    <string name="transfer_progress_body_rate">%1$s/с</string>
+    <string name="transfer_progress_body_eta">Осталось: %1$s</string>
+
+    <string name="transfer_progress_duration_few_seconds">меньше секунды</string>
+    <string name="transfer_progress_duration_seconds" tools:ignore="PluralsCandidate">%1$d сек.</string>
+    <string name="transfer_progress_duration_about_minutes" tools:ignore="PluralsCandidate">около %1$d мин.</string>
+    <string name="transfer_progress_duration_about_hours" tools:ignore="PluralsCandidate">около %1$d ч.</string>
+
+    <string name="transfer_progress_action_cancel">Отменить</string>
+
+</resources>
