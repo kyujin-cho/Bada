@@ -217,9 +217,6 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     override fun onStart() {
         super.onStart()
-        // The Quick Settings tile can toggle the master switch while this
-        // fragment is stopped; re-render it so the row does not stay stale.
-        renderMasterSwitch?.invoke(ReceiverMasterSwitch.isEnabled(requireContext()), false)
         // Re-read the save-location preference on every onStart so the
         // label reflects an external change (e.g. the user revoked the
         // grant in system Settings while we were paused). Falls back to
@@ -467,6 +464,10 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     override fun onResume() {
         super.onResume()
+        // The Quick Settings tile can toggle the master switch while this
+        // fragment is paused — including behind the translucent receive
+        // sheet, which never calls onStop() — so re-render on every resume.
+        renderMasterSwitch?.invoke(ReceiverMasterSwitch.isEnabled(requireContext()), false)
         // Full-screen-intent access is toggled on a system Settings page
         // that, like the battery overlay, can dismiss without fully
         // stopping this activity on some OEM ROMs. Re-check on resume so
