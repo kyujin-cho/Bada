@@ -90,6 +90,13 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
      */
     private lateinit var saveLocationLauncher: ActivityResultLauncher<Uri?>
 
+    /**
+     * Re-renders the master switch from [ReceiverMasterSwitch] so external
+     * changes (for example the Quick Settings tile turning Bada on in #366)
+     * show up when this fragment returns to the foreground.
+     */
+    private var renderMasterSwitch: ((Boolean, Boolean) -> Unit)? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -210,6 +217,9 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     override fun onStart() {
         super.onStart()
+        // The Quick Settings tile can toggle the master switch while this
+        // fragment is stopped; re-render it so the row does not stay stale.
+        renderMasterSwitch?.invoke(ReceiverMasterSwitch.isEnabled(requireContext()), false)
         // Re-read the save-location preference on every onStart so the
         // label reflects an external change (e.g. the user revoked the
         // grant in system Settings while we were paused). Falls back to
@@ -393,6 +403,7 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 else -> morph.snapTo(on)
             }
         }
+        renderMasterSwitch = { on, animate -> render(on, animate) }
         render(master.isEnabled(), animate = false)
         row.setOnClickListener {
             val next = !master.isEnabled()
@@ -447,6 +458,11 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val dot = view?.findViewById<View>(R.id.settings_name_card_dot) ?: return
         val configured = NameCardProfileStore.from(requireContext()).isConfigured()
         dot.visibility = if (configured) View.GONE else View.VISIBLE
+    }
+
+    override fun onDestroyView() {
+        renderMasterSwitch = null
+        super.onDestroyView()
     }
 
     override fun onResume() {

@@ -21,8 +21,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * sheet is dismissed the prior state must be restored exactly:
  *
  *  - if the override was already active (the device was already
- *    discoverable), the tile changes nothing and there is nothing to
- *    restore;
+ *    discoverable), the tile leaves visibility untouched and there is no
+ *    visibility restore to perform;
  *  - if the override was off, the tile turns the override on (and starts
  *    the service when needed), and on dismissal turns the override back
  *    off. While the receive master switch is on, the receiver service
