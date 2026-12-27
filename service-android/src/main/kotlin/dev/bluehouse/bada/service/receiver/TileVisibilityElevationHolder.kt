@@ -23,9 +23,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  *  - if the override was already active (the device was already
  *    discoverable), the tile changes nothing and there is nothing to
  *    restore;
- *  - if the override was off and no receiver service was running, the
- *    tile turns the override on + starts the service, and on dismissal
- *    turns the override back off + stops the service it started.
+ *  - if the override was off, the tile turns the override on (and starts
+ *    the service when needed), and on dismissal turns the override back
+ *    off. While the receive master switch is on, the receiver service
+ *    stays running and only the temporary radio lease is released; when
+ *    the switch is off, the service is stopped instead.
  *
  * The sheet activity lives in `:app` and the tile in `:app`, but the
  * restore must survive the activity reporting its own dismissal back
@@ -56,9 +58,9 @@ public object TileVisibilityElevationHolder {
     private var priorOverrideActive: Boolean = false
 
     /**
-     * `true` when [arm] actually started the receiver service (i.e. the
-     * override was off when the tile fired). Drives whether
-     * [restoreIfArmed] stops the service. Only meaningful while [armed].
+     * `true` when [arm] started the receiver service for the tile tap.
+     * Drives whether [restoreIfArmed] must release the temporary radio
+     * lease or stop the service. Only meaningful while [armed].
      */
     @Volatile
     private var elevatedService: Boolean = false
@@ -92,19 +94,21 @@ public object TileVisibilityElevationHolder {
      * dismissal, or a dismissal of a sheet that was opened by an
      * incoming transfer rather than the tile, does nothing).
      *
-     * When the prior override was already active, nothing is changed —
-     * the device was discoverable before the tile fired and stays so.
-     * Otherwise the override is set back to `false`; if the tile also
-     * started the service, the service is stopped.
+     * When the prior override was already active, the override is left
+     * untouched. Otherwise it is set back to `false`. If the tile also
+     * started the service, the temporary radio lease is released when
+     * the master switch is on (keeping the receiver running, as the
+     * switch promises); if the switch is off, the service is stopped.
      */
     public fun restoreIfArmed(context: Context) {
         if (!armed.compareAndSet(true, false)) return
-        if (priorOverrideActive) {
-            // Was already visible before the tile — leave everything be.
-            return
+        if (!priorOverrideActive) {
+            MdnsVisibilityOverrideHolder.setAlwaysVisible(false)
         }
-        MdnsVisibilityOverrideHolder.setAlwaysVisible(false)
-        if (elevatedService) {
+        if (!elevatedService) return
+        if (ReceiverMasterSwitch.isEnabled(context)) {
+            ReceiverForegroundService.restoreWakeRadios(context)
+        } else {
             ReceiverForegroundService.stop(context)
         }
     }

@@ -298,11 +298,15 @@ public class ReceiverForegroundService : Service() {
 
         // Quick Settings tile tap (open receive sheet). The tile already
         // manages the visibility bump + its restore; here we only force
-        // Wi-Fi + Bluetooth on for the receive. They are restored by
-        // [restoreRadiosAfterShare] when the sheet closes and stops the
-        // service the tile started (see [TileVisibilityElevationHolder]).
+        // Wi-Fi + Bluetooth on for the receive. They are restored either by
+        // [ACTION_RESTORE_RADIOS] (when the sheet closes while the master
+        // switch stays on and the service stays running) or by
+        // [restoreRadiosAfterShare] on service teardown.
         if (intent?.action == ACTION_TILE_WAKE) {
             ensureRadiosForWake()
+        }
+        if (intent?.action == ACTION_RESTORE_RADIOS) {
+            restoreRadiosAfterShare()
         }
 
         return START_STICKY
@@ -1148,11 +1152,19 @@ public class ReceiverForegroundService : Service() {
          * the visibility bump itself (via [MdnsVisibilityOverrideHolder] +
          * [TileVisibilityElevationHolder]); this action additionally asks us to
          * force Wi-Fi + Bluetooth ON for the receive through the radio-helper,
-         * restored on teardown ([restoreRadiosAfterShare] from
-         * [stopReceiverAndExit] when the sheet closes and stops the service the
-         * tile started). Not exported (package-internal control intent).
+         * restored when the sheet closes ([ACTION_RESTORE_RADIOS]) or on
+         * teardown ([restoreRadiosAfterShare] from [stopReceiverAndExit]). Not
+         * exported (package-internal control intent).
          */
         public const val ACTION_TILE_WAKE: String = "dev.bluehouse.bada.service.receiver.ACTION_TILE_WAKE"
+
+        /**
+         * Action sent by [TileVisibilityElevationHolder] when a tile-opened
+         * receive sheet closes while the master switch is on: the receiver
+         * service stays running, but the temporary Wi-Fi + Bluetooth lease
+         * acquired by [ACTION_TILE_WAKE] must be released. Not exported.
+         */
+        public const val ACTION_RESTORE_RADIOS: String = "dev.bluehouse.bada.service.receiver.ACTION_RESTORE_RADIOS"
 
         /** Logcat tag for cold NFC / tile wake lifecycle lines. */
         private const val NFC_WAKE_TAG: String = "BadaNfcWake"
@@ -1306,6 +1318,19 @@ public class ReceiverForegroundService : Service() {
             } else {
                 context.startService(intent)
             }
+        }
+
+        /**
+         * Release the temporary radio lease acquired by [startWithRadios]
+         * without stopping the running receiver service. Mirrors [stop]'s
+         * explicit-intent delivery.
+         */
+        public fun restoreWakeRadios(context: Context) {
+            val intent =
+                Intent(context, ReceiverForegroundService::class.java).apply {
+                    action = ACTION_RESTORE_RADIOS
+                }
+            context.startService(intent)
         }
 
         /**
