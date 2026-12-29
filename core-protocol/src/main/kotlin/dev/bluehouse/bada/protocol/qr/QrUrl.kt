@@ -74,8 +74,9 @@ public object QrUrl {
      * casing and do not accept extra fragment parameters. A query string is
      * tolerated and ignored: stock Quick Share (GMS 26.49, December 2026)
      * shows `https://quickshare.google/qrcode?r=<id>#key=<payload>`. The
-     * `r` value serves its iPhone / web upload flow and holds no key. A QR code that doesn't match this exact shape
-     * isn't one we generated; the safe default is to skip it.
+     * `r` value serves its iPhone / web upload flow and holds no key. A QR
+     * code that doesn't match this shape isn't a Quick Share code; the safe
+     * default is to skip it.
      */
     @Suppress("ReturnCount")
     public fun parse(url: String): QrKeyData? {

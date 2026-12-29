@@ -42,7 +42,8 @@ import java.util.concurrent.Executors
  *
  * A valid code starts [ReceiverForegroundService.startQrReceive]: the
  * receiver advertises the code's token over mDNS and the sender connects on
- * its own, then the usual consent prompt appears. A link (rather than a
+ * its own. A sender that proves it showed the code is accepted without a
+ * prompt; any other one gets the usual consent prompt. A link (rather than a
  * scan) is only acted on after the user taps Receive, so another app cannot
  * make this device advertise without the user knowing.
  */

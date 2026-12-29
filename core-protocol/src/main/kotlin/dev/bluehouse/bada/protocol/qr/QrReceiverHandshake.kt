@@ -22,7 +22,7 @@ import javax.crypto.spec.SecretKeySpec
  *
  * GMS (26.49) builds it with Tink: a PRF-based key derivation over an
  * HKDF-SHA256 PRF keyed with the QR key bytes yields a 16-byte HMAC-SHA256
- * key (salt "authKey"); the value is that HMAC over the UKEY2 `authString`,
+ * key, with "authKey" as the HKDF info; the value is that HMAC over the UKEY2 `authString`,
  * truncated to a 16-byte tag. Written out:
  *
  * ```

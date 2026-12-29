@@ -340,7 +340,8 @@ public class ReceiverForegroundService : Service() {
      * makes [MdnsAdvertisementGate] publish right away, without a BLE pulse,
      * and the advertised identity already carries the QR record (added by
      * [reconcileReceiverIdentityIfNeeded]). The sender showing the code finds
-     * that record and connects; the normal inbound path then asks for consent.
+     * that record and connects, and is accepted without a prompt once its
+     * signature checks out ([ConsentCoordinator]).
      * On a shared network BLE joins mDNS only after [QR_BLE_HOLD_MILLIS]
      * ([QrReceiveSession.bleHeld]).
      * After [QR_RECEIVE_WINDOW_MILLIS] the session ends. A transfer that has
@@ -1246,9 +1247,9 @@ public class ReceiverForegroundService : Service() {
         public const val EXTRA_QR_URL: String = "dev.bluehouse.bada.service.receiver.EXTRA_QR_URL"
 
         /**
-         * How long a scanned code's token stays advertised. Stock Quick Share
-         * keeps its QR code on screen about as long; the sender connects
-         * within seconds of the record appearing.
+         * How long a scanned code's token stays advertised. The sender
+         * normally connects within seconds of the record appearing; the rest
+         * leaves time to bring its QR code back up.
          */
         internal const val QR_RECEIVE_WINDOW_MILLIS: Long = 120_000L
 

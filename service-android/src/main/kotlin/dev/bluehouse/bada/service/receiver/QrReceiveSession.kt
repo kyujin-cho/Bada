@@ -40,7 +40,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * sets it on [ReceiverForegroundService.ACTION_QR_RECEIVE], folds it into the
  * advertised identity with [applyTo], and turns [QrSessionActiveHolder] on so
  * [MdnsAdvertisementGate] publishes without waiting for a BLE pulse. Both are
- * cleared when the session window expires or the user cancels it.
+ * cleared when the transfer is accepted, the session window expires or the
+ * user cancels.
  */
 public object QrReceiveSession {
     @Volatile
