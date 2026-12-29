@@ -417,4 +417,18 @@
     <string name="settings_wallpaper_colors_title">Цвета обоев</string>
     <string name="settings_wallpaper_colors_subtitle">Подстроить цвета приложения под обои.</string>
 
+    <!-- Receive by scanning a QR code. -->
+    <string name="consent_state_copy_text">Копировать</string>
+    <string name="consent_state_text_copied">Скопировано в буфер обмена</string>
+    <string name="consent_state_qr_connecting">Подключение к отправляющему устройству…</string>
+    <string name="menu_scan_qr">Сканировать QR-код</string>
+    <string name="scan_qr_title">Сканировать QR-код</string>
+    <string name="scan_qr_hint">Наведите камеру на QR-код Quick Share на отправляющем устройстве.</string>
+    <string name="scan_qr_not_quick_share">Это не QR-код Quick Share. Наведите камеру на код на отправляющем устройстве.</string>
+    <string name="scan_qr_link_body">Получить файлы с устройства, которое показывает этот QR-код?</string>
+    <string name="scan_qr_receive">Получить</string>
+    <string name="scan_qr_camera_denied">Чтобы отсканировать код, Bada нужен доступ к камере. Разрешите его в настройках приложения или откройте ссылку из кода в Bada.</string>
+    <string name="scan_qr_camera_error">Не удалось запустить камеру.</string>
+    <string name="scan_qr_master_off">Bada выключена. Включите её в настройках, чтобы принимать файлы.</string>
+
 </resources>
