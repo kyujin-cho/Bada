@@ -176,7 +176,7 @@ public sealed interface InboundConnectionState {
  * `is` chains that detekt's [ComplexCondition] rule (correctly)
  * flags as hard-to-read.
  */
-internal fun InboundConnectionState.isTerminal(): Boolean =
+public fun InboundConnectionState.isTerminal(): Boolean =
     when (this) {
         is InboundConnectionState.Completed,
         is InboundConnectionState.Cancelled,

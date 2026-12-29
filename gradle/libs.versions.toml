@@ -50,6 +50,11 @@ tink = "1.15.0"
 # need the encoder side (BitMatrix → Bitmap conversion is trivial).
 zxingCore = "3.5.3"
 
+# CameraX (Apache-2.0, no Play services): camera preview + frame analysis for
+# the receiver-side QR scanner (ScanQrActivity, #20). Frames are decoded with
+# ZXing core above, so no ML Kit / GMS barcode dependency is needed.
+camerax = "1.4.2"
+
 # Radio-helper companion module (#234). The self-ADB Wi-Fi stack
 # (libadb-android + Conscrypt + BouncyCastle) and Shizuku live ONLY in
 # :radio-helper, which targets API 28 to keep the legacy radio-toggle
@@ -112,6 +117,11 @@ tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "
 # unit-testable on a host JVM; only the BitMatrix → Bitmap adapter
 # touches Android types.
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxingCore" }
+
+# CameraX for the receiver-side QR scanner (#20)
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 
 # Radio-helper companion module (#234)
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }

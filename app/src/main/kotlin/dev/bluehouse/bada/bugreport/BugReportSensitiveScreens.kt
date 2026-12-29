@@ -18,6 +18,8 @@ internal object BugReportSensitiveScreens {
     private val sensitiveClassNames: Set<String> =
         setOf(
             "dev.bluehouse.bada.consent.ConsentTrampolineActivity",
+            // Its camera preview shows the sender's QR code.
+            "dev.bluehouse.bada.receive.ScanQrActivity",
             "dev.bluehouse.bada.send.ShowQrActivity",
             "dev.bluehouse.bada.send.SendActivity",
         )

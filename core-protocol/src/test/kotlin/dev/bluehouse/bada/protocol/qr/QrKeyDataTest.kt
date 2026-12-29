@@ -161,16 +161,19 @@ class QrKeyDataTest {
         // coordinate in the QR payload must equal the curve point's X.
         val expectedX = QrKeyData.toFixedWidthUnsigned(publicKey.w.affineX, 32)
         assertThat(generated.qrKeyData.xCoordinate).isEqualTo(expectedX)
-        assertThat(generated.qrKeyData.versionByte).isEqualTo(QrKeyData.DEFAULT_VERSION_BYTE)
+        val expectedVersion = if (publicKey.w.affineY.testBit(0)) 0x03 else 0x02
+        assertThat(generated.qrKeyData.versionByte).isEqualTo(expectedVersion)
         assertThat(generated.qrKeyData.encode().size).isEqualTo(QrKeyData.TOTAL_LEN)
     }
 
     @Test
-    fun `generate honors the requested version byte`() {
-        val generated = QrKeyData.generate(versionByte = 0x03)
-        assertThat(generated.qrKeyData.versionByte).isEqualTo(0x03)
-        // The encoded byte at offset 2 should reflect the override.
-        assertThat(generated.qrKeyData.encode()[2].toInt() and 0xFF).isEqualTo(0x03)
+    fun `generate encodes the Y parity as the compressed-point prefix`() {
+        repeat(16) {
+            val generated = QrKeyData.generate()
+            val y = (generated.keyPair.public as java.security.interfaces.ECPublicKey).w.affineY
+            val expected = if (y.testBit(0)) 0x03 else 0x02
+            assertThat(generated.qrKeyData.encode()[2].toInt() and 0xFF).isEqualTo(expected)
+        }
     }
 
     @Test

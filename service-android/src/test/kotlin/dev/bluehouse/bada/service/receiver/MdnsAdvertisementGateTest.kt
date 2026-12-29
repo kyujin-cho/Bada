@@ -434,6 +434,43 @@ class MdnsAdvertisementGateTest {
         }
 
     @Test
+    fun `a BLE hold publishes mDNS alone and starts BLE when released`() =
+        runTest {
+            val advertiser = RecordingAdvertiser()
+            val session = startedGatedSession(advertiser = advertiser)
+            val broadcaster = RecordingBleBroadcaster()
+            val held = MutableStateFlow(true)
+            val gate =
+                MdnsAdvertisementGate(
+                    session = session,
+                    bleActivity = MutableStateFlow(ScanActivity.Idle),
+                    alwaysVisibleOverride = MutableStateFlow(false),
+                    qrSessionActive = MutableStateFlow(true),
+                    bleHeld = held,
+                    bleBroadcaster = broadcaster,
+                )
+            gate.start(this)
+            advanceUntilIdle()
+
+            assertThat(session.isAdvertising).isTrue()
+            assertThat(broadcaster.startCount).isEqualTo(0)
+
+            held.value = false
+            advanceUntilIdle()
+            assertThat(broadcaster.startCount).isAtLeast(1)
+            assertThat(broadcaster.stopCount).isEqualTo(0)
+
+            // A new scan while BLE is up takes BLE down again; mDNS stays.
+            held.value = true
+            advanceUntilIdle()
+            assertThat(broadcaster.stopCount).isEqualTo(1)
+            assertThat(session.isAdvertising).isTrue()
+
+            gate.stop()
+            session.stop()
+        }
+
+    @Test
     fun `outbound veto stops BLE advertise immediately bypassing debounce`() =
         runTest {
             val advertiser = RecordingAdvertiser()

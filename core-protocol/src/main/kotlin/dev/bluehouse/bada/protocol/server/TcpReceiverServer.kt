@@ -11,6 +11,7 @@ import dev.bluehouse.bada.protocol.medium.Medium
 import dev.bluehouse.bada.protocol.medium.MediumRegistry
 import dev.bluehouse.bada.protocol.medium.probeNearbyMultiplexServerTransport
 import dev.bluehouse.bada.protocol.payload.FileDestinationFactory
+import dev.bluehouse.bada.protocol.qr.QrKeyData
 import dev.bluehouse.bada.protocol.transport.ConnectedTransport
 import dev.bluehouse.bada.protocol.transport.EndOfFrameStream
 import dev.bluehouse.bada.protocol.transport.asConnectedTransport
@@ -129,6 +130,7 @@ import java.util.concurrent.atomic.AtomicLong
  *   bound) and the server takes ownership: [stop] closes it.
  * @param logger diagnostic sink for per-connection protocol events.
  */
+@Suppress("LongParameterList") // Collaborators passed through to each InboundConnection.
 public class TcpReceiverServer(
     private val parentScope: CoroutineScope,
     private val factoryProvider: () -> FileDestinationFactory,
@@ -137,6 +139,8 @@ public class TcpReceiverServer(
     private val bindAddress: InetAddress? = null,
     private val preBoundSocket: ServerSocket? = null,
     private val logger: (String) -> Unit = {},
+    /** Passed to every [InboundConnection]; see its `qrKeyProvider`. */
+    private val qrKeyProvider: () -> QrKeyData? = { null },
 ) {
     /**
      * Per-connection [Mutex] table. A single Quick Share connection is
@@ -492,6 +496,7 @@ public class TcpReceiverServer(
                     secureRandom = secureRandomProvider(),
                     mediumRegistry = mediumRegistry,
                     logger = logger,
+                    qrKeyProvider = qrKeyProvider,
                 )
 
             // Emit the active connection BEFORE invoking run() so

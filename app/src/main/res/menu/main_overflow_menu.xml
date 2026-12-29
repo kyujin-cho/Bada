@@ -14,6 +14,13 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <!-- Receive by scanning a sender's Quick Share QR code (#20). The one
+         toolbar action shown as an icon, so it is reachable in one tap. -->
+    <item
+        android:id="@+id/menu_scan_qr"
+        android:icon="@drawable/ic_qr_code_scanner_24"
+        android:title="@string/menu_scan_qr"
+        app:showAsAction="always" />
     <group android:id="@+id/menu_group_updates">
         <item
             android:id="@+id/menu_check_updates"

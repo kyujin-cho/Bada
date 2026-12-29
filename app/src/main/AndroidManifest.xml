@@ -139,6 +139,16 @@
          auto-granted to the system NFC service. The hce feature is
          required=false so the app still installs on phones without NFC
          hardware (the HCE service is simply never bound there). -->
+    <!--
+      Receiver-side QR scanner (ScanQrActivity, #20): scans the Quick Share QR
+      code a sender shows. Optional hardware, so camera-less devices can still
+      install Bada (they can open the code's link with Bada instead).
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature
         android:name="android.hardware.nfc.hce"
@@ -378,6 +388,30 @@
             android:name=".send.ShowQrActivity"
             android:exported="false"
             android:label="@string/show_qr_title" />
+
+        <!--
+          Receiver-side QR scanner (#20). Exported for the quickshare.google
+          QR-code link: without Play services, a camera app that scans a stock
+          Quick Share code opens this link, and the user can pick Bada for it
+          (the domain is not ours, so Android never opens it here unasked).
+          A link only starts receiving after the user taps Receive.
+        -->
+        <activity
+            android:name=".receive.ScanQrActivity"
+            android:exported="true"
+            android:label="@string/scan_qr_title">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="quickshare.google"
+                    android:path="/qrcode"
+                    android:scheme="https" />
+            </intent-filter>
+        </activity>
 
         <!--
           NFC link broadcast HCE service (NDEF Tag Application D2760000850101).

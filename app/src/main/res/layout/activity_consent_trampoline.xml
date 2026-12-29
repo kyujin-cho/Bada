@@ -287,6 +287,7 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/consent_waiting_body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
@@ -294,6 +295,25 @@
                 android:text="@string/consent_state_waiting_body"
                 android:textAppearance="?attr/badaTextBody1"
                 android:textColor="?android:attr/textColorSecondary" />
+
+            <!-- QR receive only: the sender is connecting on its own. -->
+            <ProgressBar
+                android:id="@+id/consent_waiting_progress"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginTop="20dp"
+                android:indeterminate="true"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/consent_waiting_cancel_button"
+                style="?attr/badaButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:minWidth="140dp"
+                android:text="@string/send_cancel"
+                android:visibility="gone" />
 
         </LinearLayout>
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Receiver QR scanner: the square the user aims at the sender's code. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="28dp" />
+    <stroke
+        android:width="3dp"
+        android:color="@android:color/white" />
+</shape>

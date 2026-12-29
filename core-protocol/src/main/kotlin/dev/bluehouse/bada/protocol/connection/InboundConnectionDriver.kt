@@ -22,6 +22,9 @@ import dev.bluehouse.bada.protocol.payload.FileDestinationFactory
 import dev.bluehouse.bada.protocol.payload.PayloadAssembler
 import dev.bluehouse.bada.protocol.payload.PayloadEvent
 import dev.bluehouse.bada.protocol.payload.PayloadTransferEncoder
+import dev.bluehouse.bada.protocol.qr.QrHandshakeVerifier
+import dev.bluehouse.bada.protocol.qr.QrKeyData
+import dev.bluehouse.bada.protocol.qr.QrReceiverHandshake
 import dev.bluehouse.bada.protocol.sharing.InboundSharingFsm
 import dev.bluehouse.bada.protocol.sharing.InboundSharingState
 import dev.bluehouse.bada.protocol.sharing.SharingFrame
@@ -109,7 +112,18 @@ internal class InboundConnectionDriver(
      * and continues on the bootstrap channel. Tests inject shorter values.
      */
     private val upgradeAcceptTimeoutMillis: Long = BandwidthUpgradeOrchestrator.UPGRADE_TIMEOUT_MILLIS,
+    /** See [InboundConnection]'s `qrKeyProvider`. */
+    private val qrKeyProvider: () -> QrKeyData? = { null },
 ) {
+    /** Receiver QR handshake tag for this session; null without a scanned QR code. */
+    private var qrHandshakeData: ByteArray? = null
+
+    /** Checks the sender's QR signature; null without a scanned QR code. */
+    private var qrSignatureCheck: ((ByteArray) -> Boolean)? = null
+
+    /** True once the sender proved it showed the scanned QR code. */
+    private var qrSenderVerified: Boolean = false
+
     private var framedConnection: FramedConnection? = null
     private var secureChannel: SecureChannel? = null
     private var fsm: InboundSharingFsm? = null
@@ -258,6 +272,7 @@ internal class InboundConnectionDriver(
                 role = D2DRole.SERVER,
             )
         pin = PinDerivation.deriveFourDigitPin(sessionKeys.authString)
+        prepareQrHandshake(sessionKeys.authString)
 
         // Step 6: SecureChannel takes over.
         val channel = SecureChannel(framedTransport, sessionKeys, secureRandom).also { secureChannel = it }
@@ -958,9 +973,30 @@ internal class InboundConnectionDriver(
         ) {
             publishCancelled(CancelCause.PEER)
         }
+        if (sharingFrame.v1.type == SharingFrameType.PAIRED_KEY_ENCRYPTION) checkQrSignature(sharingFrame)
         val effects = fsm.onEvent(SharingFsmEvent.FrameReceived(sharingFrame))
         applyEffects(channel, effects)
         return null
+    }
+
+    /**
+     * With a scanned QR code active, derives this side's QR handshake tag
+     * and arms the check of the sender's signature for [authString].
+     */
+    private fun prepareQrHandshake(authString: ByteArray) {
+        val key = qrKeyProvider() ?: return
+        qrHandshakeData = QrReceiverHandshake.compute(key, authString)
+        qrSignatureCheck = { signature -> QrHandshakeVerifier.verify(key, authString, signature) }
+    }
+
+    /** Records whether the peer's PairedKeyEncryption proves it showed the scanned QR code. */
+    private fun checkQrSignature(frame: SharingFrame) {
+        val check = qrSignatureCheck ?: return
+        val signature =
+            frame.v1.pairedKeyEncryption.qrCodeHandshakeData
+                .toByteArray()
+        qrSenderVerified = signature.isNotEmpty() && check(signature)
+        logger("sharing: QR sender signature verified=$qrSenderVerified")
     }
 
     /** FILE payloads are always announced. */
@@ -1116,7 +1152,8 @@ internal class InboundConnectionDriver(
         send: SharingFsmEffect.SendFrame,
     ) {
         val payloadId = secureRandom.nextLong()
-        val frames = PayloadTransferEncoder.encodeBytesPayload(payloadId, send.frame.toByteArray())
+        val frame = qrHandshakeData?.let { withQrHandshakeData(send.frame, it) } ?: send.frame
+        val frames = PayloadTransferEncoder.encodeBytesPayload(payloadId, frame.toByteArray())
         logger(
             "sharing: sending ${send.frame.v1.type} payloadId=$payloadId " +
                 "frames=${frames.size} state=${fsm?.state}",
@@ -1133,11 +1170,12 @@ internal class InboundConnectionDriver(
      */
     private fun handleIntroduction(effect: SharingFsmEffect.IntroductionReceived) {
         val metadata =
-            TransferMetadata.fromIntroductionFrame(
-                introduction = effect.introduction,
-                pin = pin,
-                sourceDeviceName = sourceDeviceName,
-            )
+            TransferMetadata
+                .fromIntroductionFrame(
+                    introduction = effect.introduction,
+                    pin = pin,
+                    sourceDeviceName = sourceDeviceName,
+                ).copy(qrVerifiedSender = qrSenderVerified)
         transferMetadata = metadata
 
         for (file in effect.introduction.fileMetadataList) {

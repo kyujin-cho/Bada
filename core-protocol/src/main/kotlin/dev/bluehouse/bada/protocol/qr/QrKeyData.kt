@@ -102,6 +102,9 @@ public data class QrKeyData(
         /** Default version byte for newly generated QR payloads. */
         public const val DEFAULT_VERSION_BYTE: Int = 0x02
 
+        /** Version byte (compressed-point prefix) of a key whose Y is odd. */
+        public const val ODD_Y_VERSION_BYTE: Int = 0x03
+
         /** Maximum value of a 1-byte unsigned field. */
         public const val MAX_BYTE_VALUE: Int = 0xFF
 
@@ -143,20 +146,22 @@ public data class QrKeyData(
          * private key never leaves the sender device, the QR payload is fine
          * to embed in a 2D barcode and broadcast to anyone with a camera.
          *
+         * The version byte is the SEC 1 compressed-point prefix: `0x02` when
+         * Y is even, `0x03` when Y is odd. GMS reads `00 00 <byte> <X>` as a
+         * compressed P-256 point to verify the sender's handshake signature,
+         * so a wrong parity byte makes the signature check fail and the
+         * receiver falls back to its consent prompt.
+         *
          * @param random Secure RNG to use. Defaults to a platform-default
          *   `SecureRandom`, which on Android maps to the kernel CSPRNG.
-         * @param versionByte Third version byte. Defaults to
-         *   [DEFAULT_VERSION_BYTE]; pass `0x03` to opt into the newer variant
-         *   when interoperating with peers that require it.
          */
-        public fun generate(
-            random: SecureRandom = SecureRandom(),
-            versionByte: Int = DEFAULT_VERSION_BYTE,
-        ): GeneratedQrKeyData {
+        public fun generate(random: SecureRandom = SecureRandom()): GeneratedQrKeyData {
             val generator = KeyPairGenerator.getInstance(EC_ALGORITHM)
             generator.initialize(ECGenParameterSpec(EC_CURVE_NAME), random)
             val keyPair = generator.generateKeyPair()
-            val x = extractXCoordinate(keyPair.public as ECPublicKey)
+            val publicKey = keyPair.public as ECPublicKey
+            val x = extractXCoordinate(publicKey)
+            val versionByte = if (publicKey.w.affineY.testBit(0)) ODD_Y_VERSION_BYTE else DEFAULT_VERSION_BYTE
             return GeneratedQrKeyData(
                 keyPair = keyPair,
                 qrKeyData = QrKeyData(versionByte = versionByte, xCoordinate = x),

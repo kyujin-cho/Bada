@@ -58,8 +58,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -189,6 +191,13 @@ public class ReceiverForegroundService : Service() {
     private var nfcWakePriorOverride: Boolean = false
 
     /**
+     * Window of the active QR-code receive session ([ACTION_QR_RECEIVE]).
+     * Cancelled/replaced on each new scan; on expiry it ends the session.
+     */
+    @Volatile
+    private var qrReceiveJob: Job? = null
+
+    /**
      * Shared radio lease used to force Wi-Fi + Bluetooth ON for an NFC
      * tap-to-receive wake or a Quick Settings tile open, restored at teardown.
      * The same [ShareRadioController] type backs the sender too — see
@@ -273,6 +282,22 @@ public class ReceiverForegroundService : Service() {
             },
         )
 
+        // QR-code receive (#20): the user scanned a sender's Quick Share QR
+        // code. Store its advertising token before the identity reconcile
+        // below so the first publish already carries the QR record.
+        val qrStarted =
+            intent?.action == ACTION_QR_RECEIVE &&
+                QrReceiveSession.start(
+                    url = intent.getStringExtra(EXTRA_QR_URL).orEmpty(),
+                    holdBle = LocalNetworks.isOnLocalNetwork(),
+                )
+        if (intent?.action == ACTION_QR_RECEIVE && !qrStarted) {
+            DiagnosticLog.w(QR_RECEIVE_TAG, "qr-receive: not a Quick Share QR-code URL; ignored")
+        }
+        if (intent?.action == ACTION_QR_RECEIVE_CANCEL) {
+            endQrReceiveSession("cancelled")
+        }
+
         // Reconcile the receiver identity on every start request so a
         // newly-saved advertised name takes effect without waiting for
         // a full process restart. If the identity changed while the
@@ -305,7 +330,48 @@ public class ReceiverForegroundService : Service() {
             ensureRadiosForWake()
         }
 
+        if (qrStarted) armQrReceiveWindow()
+
         return START_STICKY
+    }
+
+    /**
+     * Opens (or restarts) the QR-code receive window: [QrSessionActiveHolder]
+     * makes [MdnsAdvertisementGate] publish right away, without a BLE pulse,
+     * and the advertised identity already carries the QR record (added by
+     * [reconcileReceiverIdentityIfNeeded]). The sender showing the code finds
+     * that record and connects; the normal inbound path then asks for consent.
+     * On a shared network BLE joins mDNS only after [QR_BLE_HOLD_MILLIS]
+     * ([QrReceiveSession.bleHeld]).
+     * After [QR_RECEIVE_WINDOW_MILLIS] the session ends. A transfer that has
+     * started keeps its connection when the record is withdrawn.
+     */
+    private fun armQrReceiveWindow() {
+        QrSessionActiveHolder.setQrSessionActive(true)
+        DiagnosticLog.w(QR_RECEIVE_TAG, "qr-receive: advertising QR token for ${QR_RECEIVE_WINDOW_MILLIS}ms")
+        qrReceiveJob?.cancel()
+        qrReceiveJob =
+            serviceScope.launch {
+                launch {
+                    QrReceiveSession.releaseBleAfterLanAttempt(
+                        connectionStates = session?.activeConnections?.map { it.state } ?: emptyFlow(),
+                        holdMillis = QR_BLE_HOLD_MILLIS,
+                    )
+                }
+                delay(QR_RECEIVE_WINDOW_MILLIS)
+                endQrReceiveSession("window expired")
+            }
+    }
+
+    /** Withdraws the QR record and the QR publish bypass. Idempotent. */
+    private fun endQrReceiveSession(reason: String) {
+        qrReceiveJob?.cancel()
+        qrReceiveJob = null
+        val wasActive = QrReceiveSession.isActive
+        QrReceiveSession.clear()
+        if (wasActive) reconcileReceiverIdentityIfNeeded()
+        QrSessionActiveHolder.setQrSessionActive(false)
+        if (wasActive) DiagnosticLog.w(QR_RECEIVE_TAG, "qr-receive: session ended ($reason)")
     }
 
     /**
@@ -628,7 +694,8 @@ public class ReceiverForegroundService : Service() {
      */
     private fun reconcileReceiverIdentityIfNeeded() {
         val current = EndpointIdentityHolder.snapshot.get()
-        val refreshed = AdvertisedDeviceNames.createEndpointInfo(applicationContext, current)
+        val refreshed =
+            QrReceiveSession.applyTo(AdvertisedDeviceNames.createEndpointInfo(applicationContext, current))
         if (current == refreshed) return
 
         val activeSession = session
@@ -646,7 +713,7 @@ public class ReceiverForegroundService : Service() {
             val wasAdvertising = activeSession.isAdvertising
             val applied = activeSession.replaceEndpointInfo(refreshed)
             if (applied) {
-                if (activeSession.isAdvertising) {
+                if (activeSession.isAdvertising && !QrReceiveSession.bleHeld.value) {
                     buildBleBroadcaster().start()
                 }
             } else if (current != null) {
@@ -692,6 +759,7 @@ public class ReceiverForegroundService : Service() {
                 alwaysVisibleOverride = MdnsVisibilityOverrideHolder.activeFlow,
                 qrSessionActive = QrSessionActiveHolder.activeFlow,
                 outboundSessionActive = OutboundSessionActiveHolder.activeFlow,
+                bleHeld = QrReceiveSession.bleHeld,
                 bleBroadcaster = buildBleBroadcaster(),
             )
         gate.start(serviceScope)
@@ -724,8 +792,10 @@ public class ReceiverForegroundService : Service() {
         val advertiser = bleAdvertiser ?: return BleVisibilityBroadcaster.Noop
         return object : BleVisibilityBroadcaster {
             override fun start(): Boolean {
+                // The snapshot trails the QR session by one reconcile, and the
+                // QR record must never go out under the regular endpoint id.
                 val endpointInfo =
-                    EndpointIdentityHolder.snapshot.get() ?: return false
+                    QrReceiveSession.applyTo(EndpointIdentityHolder.snapshot.get() ?: return false)
                 val endpointId = BleEndpointIdHolder.bytesFor()
                 // BleQuickShareAdvertiser.start re-uses the existing
                 // platform registration when the identity is unchanged,
@@ -822,6 +892,7 @@ public class ReceiverForegroundService : Service() {
                 results = session.completions,
                 registry = ConsentRegistry.instance,
                 diagnostic = { line -> ConsentDiagnostic.log(ctx, line) },
+                onQrAutoAccepted = { serviceScope.launch { endQrReceiveSession("transfer accepted") } },
                 sink =
                     object : ConsentCoordinator.Sink {
                         override fun postConsent(
@@ -1083,6 +1154,11 @@ public class ReceiverForegroundService : Service() {
         // service that is already gone or re-toggling an override the user
         // may have since changed by other means. Best-effort, idempotent.
         TileVisibilityElevationHolder.disarm()
+        // A QR receive session cannot outlive the receiver that advertises it.
+        qrReceiveJob?.cancel()
+        qrReceiveJob = null
+        QrReceiveSession.clear()
+        QrSessionActiveHolder.setQrSessionActive(false)
         // The receiver is going away — make sure a tap can no longer read
         // a stale tag pointing at the about-to-close TCP listener. The
         // advertising-flow collector also clears this, but the scope is
@@ -1153,6 +1229,38 @@ public class ReceiverForegroundService : Service() {
          * tile started). Not exported (package-internal control intent).
          */
         public const val ACTION_TILE_WAKE: String = "dev.bluehouse.bada.service.receiver.ACTION_TILE_WAKE"
+
+        /**
+         * Action sent by the app's QR scanner after the user scans a sender's
+         * Quick Share QR code; [EXTRA_QR_URL] carries the scanned URL. Starts
+         * the receiver if needed and advertises the code's token for
+         * [QR_RECEIVE_WINDOW_MILLIS] ([QrReceiveSession]). Not exported.
+         */
+        public const val ACTION_QR_RECEIVE: String = "dev.bluehouse.bada.service.receiver.ACTION_QR_RECEIVE"
+
+        /** Ends the QR-code receive session early (the scanner's Cancel). */
+        public const val ACTION_QR_RECEIVE_CANCEL: String =
+            "dev.bluehouse.bada.service.receiver.ACTION_QR_RECEIVE_CANCEL"
+
+        /** String extra of [ACTION_QR_RECEIVE]: the scanned QR-code URL. */
+        public const val EXTRA_QR_URL: String = "dev.bluehouse.bada.service.receiver.EXTRA_QR_URL"
+
+        /**
+         * How long a scanned code's token stays advertised. Stock Quick Share
+         * keeps its QR code on screen about as long; the sender connects
+         * within seconds of the record appearing.
+         */
+        internal const val QR_RECEIVE_WINDOW_MILLIS: Long = 120_000L
+
+        /**
+         * Head start mDNS gets over BLE after a scan on a shared network.
+         * Registering the mDNS service takes about 1 s, and the sender
+         * connects within 1 s of its first sighting.
+         */
+        internal const val QR_BLE_HOLD_MILLIS: Long = 3_000L
+
+        /** Logcat tag for QR-code receive session lines. */
+        private const val QR_RECEIVE_TAG: String = "BadaQrReceive"
 
         /** Logcat tag for cold NFC / tile wake lifecycle lines. */
         private const val NFC_WAKE_TAG: String = "BadaNfcWake"
@@ -1309,6 +1417,38 @@ public class ReceiverForegroundService : Service() {
         }
 
         /**
+         * Start (or join) the receiver for a scanned Quick Share QR code
+         * [url]; see [ACTION_QR_RECEIVE]. Same platform-call wrapping as
+         * [start].
+         */
+        public fun startQrReceive(
+            context: Context,
+            url: String,
+        ) {
+            val intent =
+                Intent(context, ReceiverForegroundService::class.java).apply {
+                    action = ACTION_QR_RECEIVE
+                    putExtra(EXTRA_QR_URL, url)
+                }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+
+        /** End the QR-code receive session early; see [ACTION_QR_RECEIVE_CANCEL]. */
+        public fun cancelQrReceive(context: Context) {
+            // Nothing to end; do not start an idle receiver just to say so.
+            if (!QrSessionActiveHolder.isActive) return
+            val intent =
+                Intent(context, ReceiverForegroundService::class.java).apply {
+                    action = ACTION_QR_RECEIVE_CANCEL
+                }
+            context.startService(intent)
+        }
+
+        /**
          * Stop the foreground service via an explicit intent so the
          * `Service.onStartCommand` path runs and we can tear down
          * gracefully (rather than having the system kill us).
@@ -1416,11 +1556,10 @@ public object MdnsVisibilityOverrideHolder {
  * criterion: "QR-code path overrides this gating entirely — see
  * #1.16").
  *
- * The receiver-side QR-code-driven flow (paired-key over a one-shot
- * scan) is being implemented in a separate issue; the holder is
- * exposed now so the gate logic stays correct once that flow lands.
- * Today the holder is wired to a hot flow with no producers — the
- * gate consults it but the value is always `false`.
+ * [ReceiverForegroundService] turns it on while a scanned QR code's
+ * session ([QrReceiveSession]) is open and off when that session ends
+ * (transfer accepted, window expired or cancelled). The receive sheet
+ * watches [activeFlow] to close its QR waiting panel.
  */
 public object QrSessionActiveHolder {
     private val state: kotlinx.coroutines.flow.MutableStateFlow<Boolean> =
@@ -1570,7 +1709,10 @@ internal object BleEndpointIdHolder {
     /** The cached 4-byte slug shared by BLE, GATT bootstrap, and mDNS. */
     private val cached: AtomicReference<ByteArray?> = AtomicReference(null)
 
-    fun bytesFor(): ByteArray {
+    /** The id to advertise: a QR receive session's own id while one is open, else the regular one. */
+    fun bytesFor(): ByteArray = QrReceiveSession.endpointIdOverride() ?: regularBytes()
+
+    private fun regularBytes(): ByteArray {
         val existing = staged.get() ?: cached.get()
         if (existing != null) return existing.copyOf()
         val generated = generate()

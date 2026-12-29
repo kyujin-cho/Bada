@@ -46,11 +46,16 @@ import dev.bluehouse.bada.protocol.sharing.IntroductionFrame
  *   `endpoint_info` could not be parsed. The receiver UI (#22)
  *   renders this on the consent notification / dialog so the user
  *   knows who is asking for permission to send.
+ * @property qrVerifiedSender True when this device scanned the sender's QR
+ *   code and the sender proved it owns that code's key (a valid
+ *   `qr_code_handshake_data` signature). The receiver may then accept
+ *   without a prompt, as stock Quick Share does.
  */
 public data class TransferMetadata(
     val items: List<TransferItem>,
     val pin: String,
     val sourceDeviceName: String? = null,
+    val qrVerifiedSender: Boolean = false,
 ) {
     init {
         require(pin.length == PIN_LENGTH) {

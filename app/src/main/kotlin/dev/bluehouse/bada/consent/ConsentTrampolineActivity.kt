@@ -6,6 +6,8 @@
 package dev.bluehouse.bada.consent
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentUris
 import android.content.Intent
 import android.graphics.Bitmap
@@ -49,6 +51,8 @@ import dev.bluehouse.bada.protocol.connection.ReceivedItem
 import dev.bluehouse.bada.protocol.connection.TransferItem
 import dev.bluehouse.bada.protocol.connection.TransferProgress
 import dev.bluehouse.bada.protocol.medium.Medium
+import dev.bluehouse.bada.service.receiver.QrSessionActiveHolder
+import dev.bluehouse.bada.service.receiver.ReceiverForegroundService
 import dev.bluehouse.bada.service.receiver.TileVisibilityElevationHolder
 import dev.bluehouse.bada.service.receiver.consent.ConsentBroadcastReceiver
 import dev.bluehouse.bada.service.receiver.consent.ConsentDiagnostic
@@ -65,7 +69,9 @@ import dev.bluehouse.bada.ui.theme.AppThemes
 import dev.bluehouse.bada.ui.theme.ExpressiveLists
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -148,6 +154,8 @@ class ConsentTrampolineActivity : AppCompatActivity() {
     private var observedConnection: InboundConnection? = null
 
     /** Coroutine collecting the observed connection's StateFlow. */
+    private var qrWaitJob: Job? = null
+
     private var stateJob: Job? = null
 
     /**
@@ -359,6 +367,8 @@ class ConsentTrampolineActivity : AppCompatActivity() {
         // leak the old finish-callback.
         unregisterModal()
         decisionSubmitted = false
+        qrWaitJob?.cancel()
+        qrWaitJob = null
 
         connectionId =
             intent?.getLongExtra(
@@ -386,7 +396,7 @@ class ConsentTrampolineActivity : AppCompatActivity() {
                 // lands in onNewIntent -> bindIntent and swaps the
                 // waiting panel for the consent prompt in place.
                 ConsentDiagnostic.log(this, "trampoline.waiting open (no pending entry)")
-                showWaitingPanel()
+                showWaitingPanel(qrWaiting = intent.getBooleanExtra(ConsentIntents.EXTRA_QR_WAITING, false))
                 return
             }
             // The notification fired but the underlying connection has
@@ -402,9 +412,25 @@ class ConsentTrampolineActivity : AppCompatActivity() {
             return
         }
 
-        renderEntry(entry)
-        wireButtons(entry)
-        registerModal()
+        if (entry.preAccepted) {
+            showPreAcceptedTransfer(entry)
+        } else {
+            renderEntry(entry)
+            wireButtons(entry)
+            registerModal()
+        }
+    }
+
+    /**
+     * An already-accepted transfer (QR-verified sender): no prompt, just
+     * the progress panel and then the result.
+     */
+    private fun showPreAcceptedTransfer(entry: ConsentRegistry.Entry) {
+        decisionSubmitted = true
+        observedConnection = entry.connection
+        totalAnnouncedBytes = entry.totalSize
+        switchToReceivingPanel()
+        startObservingConnectionState()
     }
 
     /**
@@ -415,13 +441,41 @@ class ConsentTrampolineActivity : AppCompatActivity() {
      * path uses so the sheet resizes smoothly if it was showing another
      * state.
      */
-    private fun showWaitingPanel() {
+    private fun showWaitingPanel(qrWaiting: Boolean = false) {
+        qrWaitJob?.cancel()
+        qrWaitJob = null
+        findViewById<TextView>(R.id.consent_waiting_body).setText(
+            if (qrWaiting) R.string.consent_state_qr_connecting else R.string.consent_state_waiting_body,
+        )
+        findViewById<View>(R.id.consent_waiting_progress).visibility = if (qrWaiting) View.VISIBLE else View.GONE
+        val cancel = findViewById<View>(R.id.consent_waiting_cancel_button)
+        cancel.visibility = if (qrWaiting) View.VISIBLE else View.GONE
+        if (qrWaiting) {
+            cancel.setOnClickListener {
+                ReceiverForegroundService.cancelQrReceive(this)
+                finish()
+            }
+            qrWaitJob = lifecycleScope.launch { closeWhenQrSessionEndsWithoutTransfer() }
+        }
         beginPanelTransition()
         findViewById<View>(R.id.consent_panel).visibility = View.GONE
         findViewById<View>(R.id.consent_receiving_panel).visibility = View.GONE
         findViewById<View>(R.id.consent_completed_panel).visibility = View.GONE
         findViewById<View>(R.id.consent_failed_panel).visibility = View.GONE
         findViewById<View>(R.id.consent_waiting_panel).visibility = View.VISIBLE
+    }
+
+    /**
+     * Closes the QR waiting sheet when the QR session ends (window expired
+     * or cancelled elsewhere) and no transfer took the sheet over. An
+     * auto-accepted transfer also ends the session, just before it rebinds
+     * this sheet to the transfer, hence the grace period.
+     */
+    private suspend fun closeWhenQrSessionEndsWithoutTransfer() {
+        QrSessionActiveHolder.activeFlow.first { it }
+        QrSessionActiveHolder.activeFlow.first { !it }
+        delay(QR_SESSION_END_GRACE_MS)
+        if (observedConnection == null) finish()
     }
 
     override fun onDestroy() {
@@ -695,6 +749,7 @@ class ConsentTrampolineActivity : AppCompatActivity() {
     private fun switchToReceivingPanel() {
         beginPanelTransition()
         findViewById<View>(R.id.consent_panel).visibility = View.GONE
+        findViewById<View>(R.id.consent_waiting_panel).visibility = View.GONE
         findViewById<View>(R.id.consent_receiving_panel).visibility = View.VISIBLE
 
         // Seed the running counter with the announced totals so the
@@ -870,13 +925,15 @@ class ConsentTrampolineActivity : AppCompatActivity() {
             beginPanelTransition()
             findViewById<View>(R.id.consent_receiving_panel).visibility = View.GONE
             findViewById<View>(R.id.consent_failed_panel).visibility = View.GONE
+            findViewById<View>(R.id.consent_waiting_panel).visibility = View.GONE
             findViewById<View>(R.id.consent_completed_panel).visibility = View.VISIBLE
 
+            val texts = items.filterIsInstance<ReceivedItem.Text>().map { it.data.toString(Charsets.UTF_8) }
             val summary =
-                if (fileItems.size == 1) {
-                    getString(R.string.consent_state_completed_one)
-                } else {
-                    getString(R.string.consent_state_completed_many, fileItems.size)
+                when {
+                    fileItems.isEmpty() && texts.isNotEmpty() -> texts.joinToString("\n").take(MAX_TEXT_PREVIEW_CHARS)
+                    fileItems.size == 1 -> getString(R.string.consent_state_completed_one)
+                    else -> getString(R.string.consent_state_completed_many, fileItems.size)
                 }
             findViewById<TextView>(R.id.consent_completed_summary)?.text = summary
 
@@ -886,7 +943,42 @@ class ConsentTrampolineActivity : AppCompatActivity() {
 
             if (previewUri != null) {
                 bindCompletedPreview(previewUri)
+            } else if (fileItems.isEmpty() && texts.isNotEmpty()) {
+                bindCopyTextAction(texts.joinToString("\n"))
             }
+        }
+    }
+
+    /** Shows a Copy button that puts the received [text] on the clipboard. */
+    private fun bindCopyTextAction(text: String) {
+        val copyButton = findViewById<View>(R.id.consent_completed_view_button) ?: return
+        val label = getString(R.string.consent_state_copy_text)
+        setActionLabel(copyButton, label)
+        configureCompletedActionButton(copyButton, label)
+        copyButton.visibility = View.VISIBLE
+        findViewById<View>(R.id.consent_completed_button_gap)?.visibility = View.VISIBLE
+        copyButton.setOnClickListener {
+            val clipboard = getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
+            Toast.makeText(this, R.string.consent_state_text_copied, Toast.LENGTH_SHORT).show()
+            finish()
+        }
+    }
+
+    /** Sets the visible label of a completed-panel action, a Button or a frame holding a TextView. */
+    private fun setActionLabel(
+        view: View,
+        label: CharSequence,
+    ) {
+        when (view) {
+            is TextView -> view.text = label
+            is ViewGroup ->
+                (0 until view.childCount)
+                    .map(view::getChildAt)
+                    .filterIsInstance<TextView>()
+                    .firstOrNull()
+                    ?.text =
+                    label
         }
     }
 
@@ -1139,6 +1231,7 @@ class ConsentTrampolineActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.consent_expert_details)?.visibility = View.GONE
         findViewById<View>(R.id.consent_receiving_panel).visibility = View.GONE
         findViewById<View>(R.id.consent_completed_panel).visibility = View.GONE
+        findViewById<View>(R.id.consent_waiting_panel).visibility = View.GONE
         findViewById<View>(R.id.consent_failed_panel).visibility = View.VISIBLE
 
         findViewById<TextView>(R.id.consent_failed_title).text = title
@@ -1210,6 +1303,12 @@ class ConsentTrampolineActivity : AppCompatActivity() {
 
         /** Diagnostic tag for the activity-side preview / view-image paths. */
         private const val TAG = "BadaConsent"
+
+        /** How long the QR waiting sheet waits for a transfer to rebind it after the session ends. */
+        private const val QR_SESSION_END_GRACE_MS = 3_000L
+
+        /** Longest received text shown in the completed panel. */
+        private const val MAX_TEXT_PREVIEW_CHARS = 500
         private const val PERCENT_SCALE = 100
 
         /**

@@ -41,6 +41,7 @@ import dev.bluehouse.bada.consent.FullScreenIntentPermission
 import dev.bluehouse.bada.consent.FullScreenIntentPreferences
 import dev.bluehouse.bada.onboarding.PermissionRequirements
 import dev.bluehouse.bada.onboarding.PermissionsOnboardingActivity
+import dev.bluehouse.bada.receive.ScanQrActivity
 import dev.bluehouse.bada.service.receiver.ReceiverForegroundService
 import dev.bluehouse.bada.service.receiver.ReceiverMasterSwitch
 import dev.bluehouse.bada.ui.CreditActivity
@@ -477,6 +478,10 @@ class MainActivity : AppCompatActivity() {
             }
             R.id.menu_credit -> {
                 startActivity(Intent(this, CreditActivity::class.java))
+                true
+            }
+            R.id.menu_scan_qr -> {
+                startActivity(Intent(this, ScanQrActivity::class.java))
                 true
             }
             else -> super.onOptionsItemSelected(item)

@@ -8,7 +8,6 @@ package dev.bluehouse.bada.protocol.connection
 import com.google.location.nearby.connections.proto.OfflineWireFormatsProto.BandwidthUpgradeNegotiationFrame
 import com.google.location.nearby.connections.proto.OfflineWireFormatsProto.OfflineFrame
 import com.google.location.nearby.connections.proto.OfflineWireFormatsProto.V1Frame
-import com.google.protobuf.ByteString
 import dev.bluehouse.bada.protocol.crypto.D2DKeyDerivation
 import dev.bluehouse.bada.protocol.crypto.D2DRole
 import dev.bluehouse.bada.protocol.crypto.pin.PinDerivation
@@ -22,14 +21,11 @@ import dev.bluehouse.bada.protocol.payload.PayloadTransferEncoder
 import dev.bluehouse.bada.protocol.qr.QrHandshakeSigner
 import dev.bluehouse.bada.protocol.sharing.OutboundSharingFsm
 import dev.bluehouse.bada.protocol.sharing.OutboundSharingState
-import dev.bluehouse.bada.protocol.sharing.PairedKeyEncryptionFrame
 import dev.bluehouse.bada.protocol.sharing.SharingFrame
 import dev.bluehouse.bada.protocol.sharing.SharingFrameType
-import dev.bluehouse.bada.protocol.sharing.SharingFrameVersion
 import dev.bluehouse.bada.protocol.sharing.SharingFrames
 import dev.bluehouse.bada.protocol.sharing.SharingFsmEffect
 import dev.bluehouse.bada.protocol.sharing.SharingFsmEvent
-import dev.bluehouse.bada.protocol.sharing.SharingV1Frame
 import dev.bluehouse.bada.protocol.transport.ConnectedTransport
 import dev.bluehouse.bada.protocol.transport.EndOfFrameStream
 import dev.bluehouse.bada.protocol.transport.FramedConnection
@@ -579,10 +575,9 @@ internal class OutboundConnectionDriver(
      *
      * Why intercept here rather than thread the QR data through the
      * FSM constructor? The FSM is shared between sender and receiver
-     * (issue #15) and only the sender has a meaningful QR token to
-     * send. Adding a sender-only field there would muddy the FSM's
-     * surface for no benefit; rewriting at the orchestrator boundary
-     * keeps the FSM pure.
+     * (issue #15); rewriting at the orchestrator boundary keeps it
+     * unaware of QR codes. The receiver does the same with its own
+     * handshake data (see [withQrHandshakeData]).
      */
     private fun rewriteForQrIfNeeded(effects: List<SharingFsmEffect>): List<SharingFsmEffect> {
         val qrBytes = qrCodeHandshakeData ?: return effects
@@ -590,41 +585,11 @@ internal class OutboundConnectionDriver(
             if (effect is SharingFsmEffect.SendFrame &&
                 effect.frame.v1.type == SharingFrameType.PAIRED_KEY_ENCRYPTION
             ) {
-                SharingFsmEffect.SendFrame(attachQrToken(effect.frame, qrBytes))
+                SharingFsmEffect.SendFrame(withQrHandshakeData(effect.frame, qrBytes))
             } else {
                 effect
             }
         }
-    }
-
-    /**
-     * Builds a copy of [original] with `qr_code_handshake_data` set to
-     * [qrBytes]. Preserves the original `secret_id_hash` and
-     * `signed_data` fill bytes so the over-the-wire shape is otherwise
-     * identical to a non-QR PKE.
-     */
-    private fun attachQrToken(
-        original: SharingFrame,
-        qrBytes: ByteArray,
-    ): SharingFrame {
-        val originalPke = original.v1.pairedKeyEncryption
-        val newPke =
-            PairedKeyEncryptionFrame
-                .newBuilder()
-                .setSecretIdHash(originalPke.secretIdHash)
-                .setSignedData(originalPke.signedData)
-                .setQrCodeHandshakeData(ByteString.copyFrom(qrBytes))
-                .build()
-        return SharingFrame
-            .newBuilder()
-            .setVersion(SharingFrameVersion.V1)
-            .setV1(
-                SharingV1Frame
-                    .newBuilder()
-                    .setType(SharingFrameType.PAIRED_KEY_ENCRYPTION)
-                    .setPairedKeyEncryption(newPke)
-                    .build(),
-            ).build()
     }
 
     /**

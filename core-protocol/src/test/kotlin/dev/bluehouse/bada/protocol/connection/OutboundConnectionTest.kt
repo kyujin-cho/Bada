@@ -26,6 +26,8 @@ import dev.bluehouse.bada.protocol.medium.UpgradePathCredentials
 import dev.bluehouse.bada.protocol.medium.UpgradedTransport
 import dev.bluehouse.bada.protocol.medium.probeNearbyMultiplexServerTransport
 import dev.bluehouse.bada.protocol.payload.FileDestinationFactory
+import dev.bluehouse.bada.protocol.qr.GeneratedQrKeyData
+import dev.bluehouse.bada.protocol.qr.QrKeyData
 import dev.bluehouse.bada.protocol.transport.ConnectedTransport
 import dev.bluehouse.bada.protocol.transport.FramedConnection
 import dev.bluehouse.bada.protocol.transport.asConnectedTransport
@@ -434,6 +436,61 @@ class OutboundConnectionTest {
                 assertThat(received).isEqualTo(fileBytes)
 
                 assertThat(outbound.state.value).isEqualTo(OutboundConnectionState.Completed)
+            }
+        }
+
+    @Test
+    fun `QR path - receiver holding the scanned key sees a verified sender`() =
+        runBlocking {
+            val sender = QrKeyData.generate()
+            assertThat(runQrLoopback(sender, receiverKey = sender.qrKeyData)).isTrue()
+        }
+
+    @Test
+    fun `QR path - receiver holding another code's key does not trust the sender`() =
+        runBlocking {
+            val sender = QrKeyData.generate()
+            assertThat(runQrLoopback(sender, receiverKey = QrKeyData.generate().qrKeyData)).isFalse()
+        }
+
+    /**
+     * Sends one file from an [OutboundConnection] signing with [sender]'s key
+     * to an [InboundConnection] that scanned [receiverKey], and returns the
+     * receiver's [TransferMetadata.qrVerifiedSender].
+     */
+    private suspend fun runQrLoopback(
+        sender: GeneratedQrKeyData,
+        receiverKey: QrKeyData,
+    ): Boolean =
+        withTimeout(WALLCLOCK_TIMEOUT_MS) {
+            val (port, accept) = listenAndAcceptInBackground()
+            val outbound =
+                OutboundConnection(
+                    targetAddress = InetAddress.getLoopbackAddress(),
+                    port = port,
+                    secureRandom = SecureRandom("outbound-qr".toByteArray()),
+                    qrSigningKey = sender.keyPair.private,
+                )
+            val files = listOf(bytesSource("qr.bin", ByteArray(64) { it.toByte() }, 0x5151L))
+            coroutineScope {
+                val outboundJob = async { outbound.run(files) }
+                val inbound =
+                    InboundConnection(
+                        transport = accept().asConnectedTransport(),
+                        secureRandom = SecureRandom("inbound-qr".toByteArray()),
+                        qrKeyProvider = { receiverKey },
+                    )
+                val consent =
+                    async {
+                        val waiting =
+                            inbound.state.first { it is InboundConnectionState.WaitingForUserConsent }
+                                as InboundConnectionState.WaitingForUserConsent
+                        inbound.submitUserConsent(accepted = true)
+                        waiting.metadata.qrVerifiedSender
+                    }
+                assertThat(inbound.run(InMemoryFactory())).isInstanceOf(InboundResult.Completed::class.java)
+                assertThat(outboundJob.await()).isEqualTo(OutboundResult.Completed)
+                consent.await()
             }
         }
 

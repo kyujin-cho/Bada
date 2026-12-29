@@ -86,6 +86,13 @@ public object ConsentIntents {
     public const val ACTION_OPEN_RECEIVE_SHEET: String = "dev.bluehouse.bada.consent.OPEN_RECEIVE_SHEET"
 
     /**
+     * Boolean extra on [ACTION_OPEN_RECEIVE_SHEET]: the sheet opens after a
+     * QR scan, so the sender connects on its own. The waiting panel then
+     * shows a spinner and a Cancel button that ends the QR session.
+     */
+    public const val EXTRA_QR_WAITING: String = "dev.bluehouse.bada.consent.EXTRA_QR_WAITING"
+
+    /**
      * `Long` extra carrying the connection id this consent applies to.
      * The broadcast receiver and the trampoline activity both parse
      * this off the intent before consulting [ConsentRegistry].

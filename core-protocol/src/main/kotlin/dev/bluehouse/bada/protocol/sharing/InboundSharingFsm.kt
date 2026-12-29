@@ -320,6 +320,15 @@ public class InboundSharingFsm(
      * second `IntroductionFrame` after we already accepted is illegal.
      */
     private fun onReceivingPayloads(event: SharingFsmEvent): List<SharingFsmEffect> {
+        if (event is SharingFsmEvent.FrameReceived &&
+            event.frame.v1.type == SharingFrameType.RESPONSE
+        ) {
+            // The sender's preemptive RESPONSE (see onWaitingForUserConsent)
+            // can arrive after we already accepted: a receiver that accepts
+            // a QR-verified sender without a prompt answers within
+            // milliseconds, before a stock GMS sender's own RESPONSE.
+            return handlePreemptiveConnectionResponse(event.frame)
+        }
         val detail =
             when (event) {
                 is SharingFsmEvent.FrameReceived -> {
