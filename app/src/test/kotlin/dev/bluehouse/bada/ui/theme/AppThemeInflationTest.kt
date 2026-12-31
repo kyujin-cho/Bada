@@ -27,6 +27,7 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.TextInputEditText
 import dev.bluehouse.bada.R
+import dev.bluehouse.bada.databinding.ActivityScanQrBinding
 import dev.bluehouse.bada.ui.sheet.DeviceIconView
 import dev.bluehouse.bada.ui.sheet.RingProgressView
 import dev.bluehouse.bada.ui.sheet.RoundedProgressBar
@@ -69,6 +70,18 @@ class AppThemeInflationTest {
             "Theme.Bada.Expressive.SendSheet" to R.style.Theme_Bada_Expressive_SendSheet,
             "Theme.Bada.Expressive.ReceiveSheet" to R.style.Theme_Bada_Expressive_ReceiveSheet,
         )
+
+    /**
+     * ViewBinding requires every id of the layout. The Expressive inflater
+     * turns a button row into a BadaButtonGroup that drops non-button
+     * children, so an id on the row's Space crashed the QR scan screen.
+     */
+    @Test
+    fun `the QR scan screen binds under both themes`() {
+        for (theme in listOf(R.style.Theme_Bada, R.style.Theme_Bada_Expressive)) {
+            ActivityScanQrBinding.inflate(hostActivity(theme).layoutInflater)
+        }
+    }
 
     @Test
     fun `every layout inflates under every theme in light and dark`() {

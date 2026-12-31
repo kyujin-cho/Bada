@@ -73,7 +73,6 @@
                     android:text="@string/send_cancel" />
 
                 <Space
-                    android:id="@+id/scan_qr_button_gap"
                     android:layout_width="12dp"
                     android:layout_height="wrap_content"
                     android:visibility="gone" />

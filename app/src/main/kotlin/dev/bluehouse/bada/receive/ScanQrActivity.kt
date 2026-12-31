@@ -11,6 +11,8 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import android.view.ViewGroup
+import android.widget.Space
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
@@ -181,7 +183,12 @@ internal class ScanQrActivity : AppCompatActivity() {
         binding.scanQrConfirm.setText(label)
         binding.scanQrConfirm.setOnClickListener { onClick() }
         binding.scanQrConfirm.visibility = View.VISIBLE
-        binding.scanQrButtonGap.visibility = View.VISIBLE
+        // The Expressive theme turns the button row into a BadaButtonGroup, which
+        // drops the Space, so it cannot be a required ViewBinding id.
+        val row = binding.scanQrConfirm.parent as ViewGroup
+        for (i in 0 until row.childCount) {
+            row.getChildAt(i).takeIf { it is Space }?.visibility = View.VISIBLE
+        }
     }
 
     private companion object {
