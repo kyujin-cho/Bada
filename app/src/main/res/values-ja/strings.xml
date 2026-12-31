@@ -372,7 +372,7 @@
     <string name="credit_section_polisher">磨き上げ</string>
     <string name="credit_section_qa">QA</string>
     <string name="credit_section_thanks">スペシャルサンクス</string>
-    <string name="credit_teqhnikacross_desc">誰もが愛されたい</string>
+    <string name="credit_section_contributors">コントリビューター</string>
     <string name="settings_nfc_diagnostics_title">NFC タップ診断を表示</string>
     <string name="settings_nfc_diagnostics_subtitle">オンにすると、NFC タップ共有のたびに画面に診断メッセージ（読み取り結果、ウェイク、接続先の端末、失敗の理由）が表示されます。問題なく動くようになったらオフにしてすっきり使えます。詳細ログはバグレポート用に常に保存されます。</string>
     <string name="settings_nfc_title">NFC タップ共有</string>

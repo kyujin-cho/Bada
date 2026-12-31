@@ -74,12 +74,12 @@
     <string name="credit_section_polisher">Дизайн</string>
     <string name="credit_section_qa">QA</string>
     <string name="credit_section_thanks">Особая благодарность</string>
+    <string name="credit_section_contributors">Участники</string>
 
     <string name="credit_kevin_desc">У меня заканчиваются мили</string>
     <string name="credit_yeonfeel_desc">Как идти по миру, о котором никто не знает</string>
     <string name="credit_chiyak_qa_desc">Хочу купить билет на концерт</string>
     <string name="credit_parami_desc">Justice will be served.</string>
-    <string name="credit_teqhnikacross_desc">We all want to be loved</string>
     <string name="credit_thanks_compact">Chiyak (предоставил токен разработчика)</string>
     <string name="credit_avatar_description">Аватар участника</string>
 

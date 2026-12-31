@@ -393,7 +393,6 @@
     <!-- Locale parity backfill: Name Card (#251), receive-waiting sheet,
          NFC tap-to-share settings, empty-state radio hints, consent style,
          update checker, and credits. Keys mirror values/strings.xml. -->
-    <string name="credit_teqhnikacross_desc">우리는 모두 사랑받고 싶다</string>
     <string name="settings_nfc_diagnostics_title">NFC 탭 진단 표시</string>
     <string name="settings_nfc_diagnostics_subtitle">켜면 NFC 탭 공유 때마다 화면에 진단 메시지(읽기 결과, 깨우기, 연결 대상 기기, 실패 사유)가 표시됩니다. 모든 것이 잘 동작하면 꺼서 깔끔하게 사용하세요. 상세 로그는 버그 리포트용으로 항상 보관됩니다.</string>
     <string name="settings_nfc_title">NFC 탭 공유</string>
