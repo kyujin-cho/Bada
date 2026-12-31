@@ -33,6 +33,15 @@
                     <corners android:radius="12dp" />
                 </shape>
             </item>
+            <item android:state_focused="true">
+                <shape android:shape="rectangle">
+                    <solid android:color="#26FFFFFF" />
+                    <stroke
+                        android:width="2dp"
+                        android:color="#FFFFFFFF" />
+                    <corners android:radius="12dp" />
+                </shape>
+            </item>
             <item>
                 <shape android:shape="rectangle">
                     <solid android:color="@android:color/transparent" />

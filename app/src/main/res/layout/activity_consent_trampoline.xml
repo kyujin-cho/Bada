@@ -58,7 +58,10 @@
         android:id="@+id/consent_sheet_scrim"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@android:color/transparent" />
+        android:background="@android:color/transparent"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:importantForAccessibility="no" />
 
     <!--
       Unlike the send sheet, the card carries NO inner padding: every
@@ -85,7 +88,8 @@
     <ScrollView
         android:id="@+id/consent_root"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:descendantFocusability="afterDescendants">
 
     <!--
       Inner content has a FIXED height of 480dp so the dialog never

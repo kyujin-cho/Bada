@@ -260,6 +260,20 @@ internal class SendReceiveFragment : Fragment(R.layout.fragment_send_receive) {
         ensurePhotoPreviews()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The Quick Settings tile can turn the master switch on while this
+        // tab sits behind the translucent receive sheet, which pauses the
+        // activity without stopping it. onStart alone would leave the
+        // "Bada is off" caption and the disabled button in place (#366).
+        val v = view ?: return
+        refreshVisibilityButton(
+            v.findViewById(R.id.main_always_visible_button),
+            v.findViewById(R.id.main_always_visible_caption),
+            requireActivity().findViewById(R.id.main_always_visible_pulse),
+        )
+    }
+
     /**
      * Repaint the always-visible pill to match the current
      * [MdnsVisibilityOverrideHolder] state. ON gets the blue gradient

@@ -43,7 +43,10 @@
         android:id="@+id/send_sheet_scrim"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@android:color/transparent" />
+        android:background="@android:color/transparent"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:importantForAccessibility="no" />
 
     <!--
       Bottom-anchored sheet card. The fixed 480dp content height of the
@@ -230,6 +233,7 @@
                         android:id="@+id/send_peer_scroll"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
+                        android:descendantFocusability="afterDescendants"
                         android:fadingEdgeLength="48dp"
                         android:fillViewport="true"
                         android:overScrollMode="never"
@@ -490,7 +494,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:background="?attr/selectableItemBackground"
+                    android:background="@drawable/text_link_focus_background"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
@@ -545,6 +549,7 @@
                 android:id="@+id/send_qr_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:descendantFocusability="afterDescendants"
                 android:fillViewport="true"
                 android:overScrollMode="never"
                 android:visibility="gone">

@@ -97,6 +97,9 @@
       identically; the ripple still glows on top where it renders.
     -->
     <color name="frosted_button_pressed">#2B0F62FE</color>
+    <!-- D-Pad / keyboard focus highlight for custom buttons and peer chips (#363). -->
+    <color name="frosted_button_focused">#1F0F62FE</color>
+    <color name="focus_ring_stroke">#FF0F62FE</color>
 
     <!--
       Popup menu (toolbar overflow). Same surface_card token in spirit

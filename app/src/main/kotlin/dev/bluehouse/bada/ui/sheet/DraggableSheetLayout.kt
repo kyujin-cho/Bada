@@ -84,6 +84,13 @@ public class DraggableSheetLayout
         init {
             orientation = VERTICAL
             isClickable = true
+            // Keep the sheet card consuming stray taps so they do not fall
+            // through to the dismiss scrim behind it, without letting API 26+
+            // FOCUSABLE_AUTO turn the whole sheet container into a focusable
+            // trap that steals D-Pad / keyboard focus from its child controls (#363).
+            isFocusable = false
+            isFocusableInTouchMode = false
+            descendantFocusability = FOCUS_AFTER_DESCENDANTS
         }
 
         public fun setOnDismiss(r: (() -> Unit)?) {

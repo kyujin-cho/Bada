@@ -244,6 +244,13 @@ public class SendActivityInApp : AppCompatActivity() {
         requestRadiosForSend()
         binding = ActivitySendFullscreenBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // ScrollView / NestedScrollView make themselves focusable in their
+        // constructors, so an XML focusable="false" does not stick. Without this
+        // the scroll containers are D-Pad focus stops of their own: the peer list
+        // takes initial focus ahead of its chips and stays a dead stop while it
+        // is empty (#363).
+        binding.sendPeerScroll.isFocusable = false
+        binding.sendQrScroll.isFocusable = false
         bugReportFlowSupport = BugReportFlowSupport.install(this)
 
         fileSourceFactory = UriFileSourceFactory(contentResolver)
@@ -1407,6 +1414,7 @@ public class SendActivityInApp : AppCompatActivity() {
             binding.sendTerminalPreviewCard.visibility = View.GONE
             applyBlurredCardBackground(null)
         }
+        binding.sendDoneButton.post { binding.sendDoneButton.requestFocus() }
     }
 
     /**
@@ -1458,6 +1466,9 @@ public class SendActivityInApp : AppCompatActivity() {
 
         // Surface the toast banner.
         showRejectionBanner(getString(R.string.send_phase_rejected_by_named, peerName))
+        binding.sendCancelButton.post {
+            (binding.sendPeerList.getChildAt(0) ?: binding.sendCancelButton).requestFocus()
+        }
     }
 
     private val rejectionBannerHideHandler = Handler(Looper.getMainLooper())
@@ -1963,6 +1974,7 @@ public class SendActivityInApp : AppCompatActivity() {
             .setDuration(ENTER_DURATION_MS)
             .setInterpolator(OvershootInterpolator(OVERSHOOT_TENSION))
             .start()
+        binding.sendQrClose.post { binding.sendQrClose.requestFocus() }
     }
 
     /**
@@ -2062,6 +2074,7 @@ public class SendActivityInApp : AppCompatActivity() {
                 // back on-screen. Pairs with the GONE in
                 // `onShowQrClicked`.
                 binding.sendShowQrButton.visibility = View.VISIBLE
+                binding.sendShowQrButton.post { binding.sendShowQrButton.requestFocus() }
             }.start()
     }
 
