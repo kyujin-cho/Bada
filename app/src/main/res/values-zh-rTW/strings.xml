@@ -369,7 +369,7 @@
     <string name="credit_section_polisher">打磨</string>
     <string name="credit_section_qa">QA</string>
     <string name="credit_section_thanks">特別感謝</string>
-    <string name="credit_teqhnikacross_desc">我們都渴望被愛</string>
+    <string name="credit_section_contributors">貢獻者</string>
     <string name="settings_nfc_diagnostics_title">顯示 NFC 輕碰診斷</string>
     <string name="settings_nfc_diagnostics_subtitle">啟用後，每次 NFC 輕碰分享都會在螢幕上顯示診斷訊息（讀取結果、喚醒、連線的裝置或失敗原因）。一切正常後可關閉以獲得乾淨的體驗。詳細記錄一律保留供錯誤回報使用。</string>
     <string name="settings_nfc_title">NFC 輕碰分享</string>

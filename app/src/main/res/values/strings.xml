@@ -62,6 +62,7 @@
     <string name="credit_section_polisher">Polisher</string>
     <string name="credit_section_qa">QA</string>
     <string name="credit_section_thanks">Special Thanks to</string>
+    <string name="credit_section_contributors">Contributors</string>
 
     <string name="credit_kevin_name" translatable="false">Kevin Cho</string>
     <string name="credit_kevin_desc">I\'m running low on miles</string>
@@ -78,11 +79,11 @@
     <string name="credit_chiyak_name" translatable="false">Chiyak</string>
     <string name="credit_chiyak_qa_desc">I wanna buy a concert ticket</string>
     <string name="credit_teqhnikacross_name" translatable="false">TEQHNIKACROSS</string>
-    <!-- TEQHNIKACROSS keeps the same tagline for both English and Korean
-         on purpose (no values-ko override below): the contributor wanted
-         "We all want to be loved" rendered as-is, regardless of device
-         locale. -->
-    <string name="credit_teqhnikacross_desc">We all want to be loved</string>
+    <!-- TEQHNIKACROSS keeps the same tagline in every language on purpose:
+         the contributor wanted "We all want to be loved" rendered as-is,
+         regardless of device locale. translatable="false" keeps a
+         translation pass from adding a localized copy again (#283 did). -->
+    <string name="credit_teqhnikacross_desc" translatable="false">We all want to be loved</string>
     <string name="credit_parami_name" translatable="false">Parami</string>
     <!-- Parami's tagline. Kept as the same English motto across all
          locales. -->
@@ -92,6 +93,9 @@
          can render it as one small caption rather than the per-row
          image-+-stack pattern used by the main category sections. -->
     <string name="credit_thanks_compact">Chiyak (provided the dev token)</string>
+    <!-- GitHub logins of people whose pull requests were merged, one per
+         line, in order of first contribution. Add new contributors at the end. -->
+    <string name="credit_contributors_list" translatable="false">PeterDaveHello\nIvanChanPing\nmxshooter\nnyashastino</string>
     <string name="credit_avatar_description">Contributor avatar</string>
 
     <!-- File-picker entry point on the Send/Receive tab. Opens

@@ -345,7 +345,7 @@
     <string name="credit_section_polisher">打磨</string>
     <string name="credit_section_qa">QA</string>
     <string name="credit_section_thanks">特别感谢</string>
-    <string name="credit_teqhnikacross_desc">我们都渴望被爱</string>
+    <string name="credit_section_contributors">贡献者</string>
     <string name="settings_nfc_diagnostics_title">显示 NFC 碰一碰诊断</string>
     <string name="settings_nfc_diagnostics_subtitle">启用后，每次 NFC 碰一碰分享都会在屏幕上显示诊断消息（读取结果、唤醒、连接的设备或失败原因）。一切正常后可关闭以获得干净的体验。详细日志始终保留用于错误报告。</string>
     <string name="settings_nfc_title">NFC 碰一碰分享</string>
