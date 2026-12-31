@@ -31,6 +31,8 @@ import dev.bluehouse.bada.discovery.bootstrap.BleGattInitialControlServer
 import dev.bluehouse.bada.discovery.bootstrap.BleL2capInitialControlServer
 import dev.bluehouse.bada.discovery.diagnostics.DiagnosticLog
 import dev.bluehouse.bada.discovery.medium.MediumRegistries
+import dev.bluehouse.bada.protocol.connection.InboundResult
+import dev.bluehouse.bada.protocol.connection.ReceivedItem
 import dev.bluehouse.bada.protocol.endpoint.BleServiceData
 import dev.bluehouse.bada.protocol.endpoint.EndpointInfo
 import dev.bluehouse.bada.protocol.endpoint.NearbyServiceId
@@ -505,6 +507,7 @@ public class ReceiverForegroundService : Service() {
         // transition produces a progress notification.
         startProgressCoordinator(newSession)
         startInboundDiagnosticsLogger(newSession)
+        startCompletedReceiveForwarding(newSession)
         // The endpoint id stays stable across inbound transfers; see the
         // AGENTS.md interop note on why the old rotation was removed (#197).
 
@@ -769,6 +772,20 @@ public class ReceiverForegroundService : Service() {
                     delay(DIAGNOSTICS_LOG_INTERVAL_MS)
                 }
             }
+    }
+
+    private fun startCompletedReceiveForwarding(session: ReceiverSession) {
+        serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            session.completions.collect { completion ->
+                val result = completion.result as? InboundResult.Completed ?: return@collect
+                runOnMainThread {
+                    if (this@ReceiverForegroundService.session === session) {
+                        runCatching { completedReceiveHandler?.invoke(result.items, appForegroundState?.isForeground == true) }
+                            .onFailure { DiagnosticLog.w(INBOUND_DIAG_TAG, "Local receive forwarding failed", it) }
+                    }
+                }
+            }
+        }
     }
 
     private fun startInboundDiagnosticsLogger(session: ReceiverSession) {
@@ -1200,6 +1217,10 @@ public class ReceiverForegroundService : Service() {
         @JvmStatic
         @Volatile
         public var consentTrampolineTarget: Class<*>? = null
+
+        /** App-layer hook for successfully received payloads. */
+        @Volatile
+        public var completedReceiveHandler: ((List<ReceivedItem>, Boolean) -> Unit)? = null
 
         /**
          * Process-wide override of the [SessionFactory]. Tests install

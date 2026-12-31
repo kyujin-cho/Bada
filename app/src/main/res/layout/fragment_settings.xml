@@ -91,6 +91,13 @@
         </LinearLayout>
 
 
+        <Button
+            android:id="@+id/settings_local_forwarding"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="@string/local_forwarding_title" />
+
         <!-- ============ Card 0: Name Card (tap-to-share contacts) ============
              settings_name_card_row — clickable card (title "Name Card" + subtitle
              + a "›" chevron) that opens NameCardSetupActivity, the My Name Card

@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
+import dev.bluehouse.bada.BuildConfig
 import dev.bluehouse.bada.R
 
 /**
@@ -91,7 +92,7 @@ internal class UpdateInstallActivity : Activity() {
     }
 
     /** `true` on debug installs, which carry the `.debug` applicationIdSuffix. */
-    private fun isDebugBuild(): Boolean = packageName.endsWith(".debug")
+    private fun isDebugBuild(): Boolean = packageName.endsWith(".debug") && !BuildConfig.DEV_UPDATE_CHANNEL
 
     private fun openReleasePage(releaseUrl: String?) {
         val opened =

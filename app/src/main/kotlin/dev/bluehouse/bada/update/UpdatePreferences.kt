@@ -91,7 +91,10 @@ internal class UpdatePreferences(
 
         fun from(context: Context): UpdatePreferences =
             UpdatePreferences(
-                context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+                context.applicationContext.getSharedPreferences(
+                    if (BuildConfig.DEV_UPDATE_CHANNEL) "$PREFS_NAME.dev" else PREFS_NAME,
+                    Context.MODE_PRIVATE,
+                ),
             )
     }
 }

@@ -31,6 +31,7 @@ internal sealed interface UpdateState {
     data class UpdateAvailable(
         val latestVersion: String,
         val releaseUrl: String,
+        val apkAssetUrl: String? = null,
     ) : UpdateState
 
     /** The check failed (network, JSON, HTTP non-2xx, ...). */

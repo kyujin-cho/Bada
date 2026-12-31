@@ -41,6 +41,7 @@ import dev.bluehouse.bada.bugreport.BugReportPreferences
 import dev.bluehouse.bada.consent.FullScreenIntentPermission
 import dev.bluehouse.bada.namecard.NameCardProfileStore
 import dev.bluehouse.bada.namecard.NameCardSetupActivity
+import dev.bluehouse.bada.send.LocalShareForwarding
 import dev.bluehouse.bada.service.downloads.SaveLocationDisplayName
 import dev.bluehouse.bada.service.downloads.SaveLocationPreferences
 import dev.bluehouse.bada.service.receiver.AdvertisedDeviceNames
@@ -131,6 +132,10 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
             // Expressive segmented list only (the Bada variant has no such id).
             ExpressiveLists.applySegmentedPositions(list)
             ExpressiveLists.toggleSwitchOnItemClick(list)
+        }
+
+        view.findViewById<Button>(R.id.settings_local_forwarding).setOnClickListener {
+            LocalShareForwarding.showSettings(requireContext())
         }
 
         wireMasterSwitch(view)

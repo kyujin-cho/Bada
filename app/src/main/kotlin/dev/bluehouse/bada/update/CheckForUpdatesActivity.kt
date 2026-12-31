@@ -22,6 +22,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.loadingindicator.LoadingIndicator
+import dev.bluehouse.bada.BuildConfig
 import dev.bluehouse.bada.R
 import dev.bluehouse.bada.discovery.diagnostics.DiagnosticLog
 import dev.bluehouse.bada.ui.theme.AppThemes
@@ -140,7 +141,23 @@ internal class CheckForUpdatesActivity : AppCompatActivity() {
 
     private fun onPrimaryClicked() {
         when (val state = UpdateRepository.state.value) {
-            is UpdateState.UpdateAvailable -> openReleasePage(state.releaseUrl)
+            is UpdateState.UpdateAvailable -> {
+                val action = if (BuildConfig.DEV_UPDATE_CHANNEL) {
+                    UpdateNotificationFlavorAction.build(
+                        this, state.latestVersion, state.releaseUrl, state.apkAssetUrl,
+                    )
+                } else null
+                val pending = action?.actionIntent
+                if (pending != null) {
+                    try {
+                        pending.send()
+                    } catch (_: android.app.PendingIntent.CanceledException) {
+                        openReleasePage(state.releaseUrl)
+                    }
+                } else {
+                    openReleasePage(state.releaseUrl)
+                }
+            }
             else -> lifecycleScope.launch { UpdateRepository.refresh(this@CheckForUpdatesActivity) }
         }
     }

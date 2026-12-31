@@ -708,7 +708,15 @@ class MainActivity : AppCompatActivity() {
                 Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val vendorIntents = BatteryOptimizationOemHelper.intentsForCurrentDevice(context)
-            val candidates = listOf(primaryIntent) + vendorIntents
+            val ownApp = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:${context.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val candidates = if (BuildConfig.DEV_UPDATE_CHANNEL) {
+                listOf(ownApp, primaryIntent) + vendorIntents
+            } else {
+                listOf(primaryIntent) + vendorIntents
+            }
             for (intent in candidates) {
                 try {
                     context.startActivity(intent)

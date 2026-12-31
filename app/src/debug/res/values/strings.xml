@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Bada Dev</string>
+    <string name="send_activity_label">Bada Dev</string>
+    <string name="qs_tile_label" translatable="false">Bada Dev</string>
+</resources>
