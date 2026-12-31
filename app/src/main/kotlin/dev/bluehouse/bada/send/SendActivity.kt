@@ -1554,6 +1554,13 @@ public class SendActivity : AppCompatActivity() {
         // Keep the touch-outside dismiss scrim out of D-Pad / keyboard focus order (#363).
         binding.sendSheetScrim.isFocusable = false
         binding.sendSheetScrim.isFocusableInTouchMode = false
+        // ScrollView / NestedScrollView make themselves focusable in their
+        // constructors, so an XML focusable="false" does not stick. Without this
+        // the scroll containers are D-Pad focus stops of their own: the peer list
+        // takes initial focus ahead of its chips and stays a dead stop while it
+        // is empty (#363).
+        binding.sendPeerScroll.isFocusable = false
+        binding.sendQrScroll.isFocusable = false
         binding.sendSheet.setOnDismiss { finish() }
         DraggableSheetLayout.applyBottomInset(
             binding.sendSheetRoot,

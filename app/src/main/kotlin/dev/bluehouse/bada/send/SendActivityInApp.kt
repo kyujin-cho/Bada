@@ -244,6 +244,13 @@ public class SendActivityInApp : AppCompatActivity() {
         requestRadiosForSend()
         binding = ActivitySendFullscreenBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // ScrollView / NestedScrollView make themselves focusable in their
+        // constructors, so an XML focusable="false" does not stick. Without this
+        // the scroll containers are D-Pad focus stops of their own: the peer list
+        // takes initial focus ahead of its chips and stays a dead stop while it
+        // is empty (#363).
+        binding.sendPeerScroll.isFocusable = false
+        binding.sendQrScroll.isFocusable = false
         bugReportFlowSupport = BugReportFlowSupport.install(this)
 
         fileSourceFactory = UriFileSourceFactory(contentResolver)

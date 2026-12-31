@@ -201,6 +201,9 @@ class ConsentTrampolineActivity : AppCompatActivity() {
         // Keep the touch-outside dismiss scrim out of D-Pad / keyboard focus order (#363).
         scrim.isFocusable = false
         scrim.isFocusableInTouchMode = false
+        // ScrollView makes itself focusable in its constructor; keep the content
+        // scroller from becoming a D-Pad focus stop of its own (#363).
+        findViewById<View>(R.id.consent_root).isFocusable = false
         sheet.setOnDismiss { finish() }
         // Track the navigation-bar inset as OUTER bottom margin, not the
         // sheet padding the send sheet uses (applyBottomInset): the card

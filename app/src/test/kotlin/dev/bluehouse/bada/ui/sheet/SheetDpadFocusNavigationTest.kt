@@ -207,6 +207,7 @@ class SheetDpadFocusNavigationTest {
                 "m3e_tonal_button_background.xml",
                 "m3e_icon_button_background.xml",
                 "device_icon_focus_background.xml",
+                "text_link_focus_background.xml",
             )
         val missing =
             drawables.filter { name ->
