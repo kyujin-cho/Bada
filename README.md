@@ -97,7 +97,7 @@ To send a whole folder, open Bada and tap **Send folder**.
 | Stock Android Quick Share on Pixel / GMS devices | Supported for both sending and receiving in same-LAN shared Wi-Fi mode and Wi-Fi Direct mode, where the devices do not need to be on the same Wi-Fi network. BLE-assisted discovery/bootstrap is covered by the stock Android runbook. |
 | Stock Samsung Quick Share / One UI | Supported for both sending and receiving in same-LAN shared Wi-Fi mode and Wi-Fi Direct mode, where the devices do not need to be on the same Wi-Fi network. Recent testing also validated BLE GATT bootstrap into a Galaxy S26 Ultra and Z Fold 7; read the Samsung note below before interpreting noisy GATT logs. |
 | NearDrop on macOS | Not tested |
-| Quick Share on Windows | Not tested |
+| Quick Share on Windows | Confirmed working between a vivo X300 Ultra and a Windows 11 desktop PC (ASRock X870E Nova WiFi motherboard). Other PCs and network setups are not tested. |
 
 Networking notes:
 
