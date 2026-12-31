@@ -90,6 +90,13 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
      */
     private lateinit var saveLocationLauncher: ActivityResultLauncher<Uri?>
 
+    /**
+     * Re-renders the master switch from [ReceiverMasterSwitch] so external
+     * changes (for example the Quick Settings tile turning Bada on in #366)
+     * show up when this fragment returns to the foreground.
+     */
+    private var renderMasterSwitch: ((Boolean, Boolean) -> Unit)? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -393,6 +400,7 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 else -> morph.snapTo(on)
             }
         }
+        renderMasterSwitch = { on, animate -> render(on, animate) }
         render(master.isEnabled(), animate = false)
         row.setOnClickListener {
             val next = !master.isEnabled()
@@ -449,8 +457,17 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
         dot.visibility = if (configured) View.GONE else View.VISIBLE
     }
 
+    override fun onDestroyView() {
+        renderMasterSwitch = null
+        super.onDestroyView()
+    }
+
     override fun onResume() {
         super.onResume()
+        // The Quick Settings tile can toggle the master switch while this
+        // fragment is paused — including behind the translucent receive
+        // sheet, which never calls onStop() — so re-render on every resume.
+        renderMasterSwitch?.invoke(ReceiverMasterSwitch.isEnabled(requireContext()), false)
         // Full-screen-intent access is toggled on a system Settings page
         // that, like the battery overlay, can dismiss without fully
         // stopping this activity on some OEM ROMs. Re-check on resume so

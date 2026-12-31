@@ -26,29 +26,32 @@ import dev.bluehouse.bada.service.receiver.consent.ConsentIntents
  * Quick Settings tile that opens the **receive bottom sheet**
  * straight from the system Quick Settings panel, making the
  * device discoverable to nearby Quick Share senders for the duration of
- * the sheet without permanently flipping any switch.
+ * the sheet without permanently flipping the always-visible override.
  *
  * ### Behaviour (replaces the old persistent on/off toggle)
  *
  * On click the tile:
  *
+ *  0. If the receive master switch (#239) is off, turns it on so this
+ *     tap can actually enable receiving (#366). The master switch stays
+ *     on until the user turns it off explicitly in Settings.
  *  1. Captures the current receiver visibility from
  *     [MdnsVisibilityOverrideHolder.isActive].
- *  2. If visibility is below "visible" (override off), raises it to
- *     visible AND starts [ReceiverForegroundService] — but only
- *     temporarily, recording the prior state in
- *     [TileVisibilityElevationHolder] so it can be restored.
+ *  2. If visibility is below "visible" (override off), or the master
+ *     switch was off, raises visibility and starts
+ *     [ReceiverForegroundService] — recording the prior visibility and
+ *     the service start in [TileVisibilityElevationHolder] so the
+ *     temporary bump can be restored.
  *  3. Launches [ConsentTrampolineActivity] in waiting mode (the receive
  *     sheet) as a foreground activity.
  *  4. When the sheet is dismissed / finished, the activity calls
  *     [TileVisibilityElevationHolder.restoreIfArmed] which restores the
- *     exact prior visibility (and stops the service if the tile started
- *     it). If visibility was ALREADY active when the tile fired, nothing
- *     is changed and nothing is restored.
+ *     exact prior visibility and releases the temporary radio lease. The
+ *     receiver service stays up while the master switch is on.
  *
- * The tile is therefore momentary in effect: it never leaves the
- * receiver discoverable after the user closes the sheet (unless it was
- * already discoverable before, which it leaves untouched).
+ * The tile's visibility bump is therefore momentary: it never leaves the
+ * device forced-visible after the user closes the sheet (unless it was
+ * already forced-visible before, which it leaves untouched).
  *
  * ### Tile visual state
  *
@@ -88,33 +91,42 @@ internal class BadaQuickShareTileService : TileService() {
         // actually advertise — so bounce the user into the app instead,
         // which routes to the permissions onboarding. This mirrors
         // MainActivity's own service-start gate.
-        // Master switch (#239) joins the same gate: the user turned Bada
-        // off, so hand them the app instead of silently starting a receiver
-        // they disabled.
         val permissionsMissing =
             !PermissionRequirements.allGranted(this) &&
                 !PermissionRequirements.onlyOptionalMissing(this)
-        if (permissionsMissing || !ReceiverMasterSwitch.isEnabled(this)) {
+        if (permissionsMissing) {
             openApp()
             return
+        }
+
+        // Tapping the tile is an explicit request to receive, so turn the
+        // master switch on instead of bouncing to the app (#366). It stays
+        // on after the sheet closes; Settings still provides the explicit
+        // way to stop receiving.
+        val master = ReceiverMasterSwitch.from(this)
+        val masterWasEnabled = master.isEnabled()
+        if (!masterWasEnabled) {
+            master.setEnabled(true)
         }
 
         // (a) Capture the prior visibility BEFORE touching anything.
         val priorOverrideActive = MdnsVisibilityOverrideHolder.isActive
 
-        // (b) If below "visible", raise it AND start the service — only
-        // for the duration of the sheet. When already visible, change
-        // nothing (the user is in a persistent always-on state we must
-        // not disturb).
+        // (b) If below "visible" — or the master switch was off, which means
+        // the receiver service was stopped — raise visibility (when needed)
+        // AND start the service. The visibility bump lasts for the sheet;
+        // the service itself stays up while the master switch is on.
         var startedService = false
-        if (!priorOverrideActive) {
-            MdnsVisibilityOverrideHolder.setAlwaysVisible(true)
+        if (!priorOverrideActive || !masterWasEnabled) {
+            if (!priorOverrideActive) {
+                MdnsVisibilityOverrideHolder.setAlwaysVisible(true)
+            }
             try {
                 // startWithRadios (not start): opening the receive sheet from
                 // the tile also forces Wi-Fi + Bluetooth on via the radio-helper
-                // for the duration of the receive; they are restored when the
-                // sheet closes and stops this service (TileVisibilityElevationHolder
-                // -> ReceiverForegroundService.stop -> restoreRadiosAfterShare).
+                // for the duration of the receive; they are released when the
+                // sheet closes (TileVisibilityElevationHolder ->
+                // ReceiverForegroundService.restoreWakeRadios).
                 ReceiverForegroundService.startWithRadios(this)
                 startedService = true
             } catch (e: IllegalStateException) {
@@ -123,20 +135,23 @@ internal class BadaQuickShareTileService : TileService() {
                 // (API 31+) extends IllegalStateException, and a Quick
                 // Settings tap is NOT one of the platform's documented
                 // start exemptions. When Bada is fully backgrounded the
-                // start can be rejected — roll back the override bump we
-                // just made and bounce into the app, which starts the
-                // receiver from a visible (exempt) context.
+                // start can be rejected — roll back the visibility bump and
+                // bounce into the app, which starts the receiver from a
+                // visible (exempt) context. The master switch stays on:
+                // MainActivity only starts the receiver while it is on, so
+                // turning it back off here would leave the user in an app
+                // with Bada still off, which is what #366 set out to fix.
                 Log.w(TAG, "Foreground-service start from tile rejected; opening app instead", e)
-                MdnsVisibilityOverrideHolder.setAlwaysVisible(false)
+                if (!priorOverrideActive) MdnsVisibilityOverrideHolder.setAlwaysVisible(false)
                 openApp()
                 return
             }
         }
 
         // Record what we did so the sheet's dismissal restores it. Arm
-        // even when nothing was bumped (priorOverrideActive=true) so the
-        // activity's restore call is a clean no-op rather than acting on
-        // a stale prior elevation.
+        // even when nothing was bumped or started so the activity's
+        // restore call is a clean no-op rather than acting on a stale
+        // prior elevation.
         TileVisibilityElevationHolder.arm(
             priorOverride = priorOverrideActive,
             startedService = startedService,
