@@ -151,6 +151,12 @@ public object BleServiceData {
     /** Bluetooth MAC bytes carried after EndpointInfo in regular BLE advertisements. */
     public const val BLUETOOTH_MAC_LEN: Int = 6
 
+    /** Length prefix of the UWB address that follows the Bluetooth MAC in regular BLE advertisements. */
+    public const val UWB_ADDRESS_LEN_BYTES: Int = 1
+
+    /** Flags byte that ends regular BLE advertisements. Its lowest bit means WebRTC-connectable. */
+    public const val REGULAR_EXTRA_FIELD_LEN: Int = 1
+
     /**
      * Default protocol version stock Quick Share emits in the high
      * 3 bits of byte 0. Pinned at `1`; `0` is reserved by the spec and
@@ -237,6 +243,40 @@ public object BleServiceData {
         endpointId.copyInto(out, destinationOffset = HEADER_LEN)
         out[HEADER_LEN + ENDPOINT_ID_LEN] = infoBytes.size.toByte()
         infoBytes.copyInto(out, destinationOffset = FIXED_HEADER_LEN)
+        return out
+    }
+
+    /**
+     * Encodes the regular (non-fast) endpoint body, which GATT advertisement
+     * slots carry:
+     *
+     * ```text
+     * [ versPCP | service_id_hash[3] | endpoint_id[4] | info_len | EndpointInfo | bt_mac[6] | uwb_len | extra_field ]
+     * ```
+     *
+     * Stock Nearby expects this layout whenever the surrounding
+     * [BleAdvertisement] is not marked as fast. Given a fast body it reads an
+     * EndpointInfo byte as `info_len` and drops the advertisement.
+     *
+     * The fields after EndpointInfo stay zeroed: no Bluetooth Classic
+     * address, no UWB address and not WebRTC-connectable. google/nearby's
+     * `connections/implementation/ble_advertisement.cc` writes them even
+     * when they are unset.
+     */
+    @JvmStatic
+    public fun encodeRegular(
+        endpointId: ByteArray,
+        endpointInfo: EndpointInfo,
+    ): ByteArray {
+        val fast = encode(endpointId, endpointInfo)
+        val out =
+            ByteArray(
+                SERVICE_ID_HASH_LEN + fast.size +
+                    BLUETOOTH_MAC_LEN + UWB_ADDRESS_LEN_BYTES + REGULAR_EXTRA_FIELD_LEN,
+            )
+        out[0] = fast[0]
+        NearbyServiceId.hashPrefix.copyInto(out, destinationOffset = HEADER_LEN)
+        fast.copyInto(out, destinationOffset = HEADER_LEN + SERVICE_ID_HASH_LEN, startIndex = HEADER_LEN)
         return out
     }
 

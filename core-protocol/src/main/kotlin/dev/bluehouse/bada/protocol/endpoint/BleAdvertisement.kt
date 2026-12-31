@@ -16,8 +16,9 @@ import java.security.MessageDigest
  * `[version/socket/fast][data_len][data][device_token]`. GATT advertisement
  * slots use the non-fast form
  * `[version/socket][service_id_hash][data_len_u32][data][device_token]`.
- * The inner [data] is the same endpoint advertisement body parsed by
- * [BleServiceData].
+ * The inner [data] is an endpoint advertisement body parsed by
+ * [BleServiceData]: the fast body in the fast form, the regular body (with
+ * its own service-id hash and Bluetooth MAC) in the non-fast form.
  */
 public object BleAdvertisement {
     public const val SERVICE_ID_HASH_LEN: Int = 3
@@ -53,7 +54,7 @@ public object BleAdvertisement {
             "serviceIdHash must be $SERVICE_ID_HASH_LEN bytes"
         }
         require(psm in 0..MAX_UINT16) { "psm must fit in uint16, got $psm" }
-        val data = BleServiceData.encode(endpointId, endpointInfo)
+        val data = BleServiceData.encodeRegular(endpointId, endpointInfo)
         val fixed = ByteArray(1 + SERVICE_ID_HASH_LEN + DATA_SIZE_LEN + data.size + DEVICE_TOKEN_LEN)
         var offset = 0
         fixed[offset++] = packHeader(fastAdvertisement = false, secondProfile = secondProfile)
