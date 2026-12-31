@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Receive mode control, Expressive theme: a segment. The selection highlight is
+  the group's sliding indicator (m3e_receive_mode_indicator), which is also the
+  touch feedback, so there is no press ripple; the segment itself only carries
+  the focus ring.
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/m3e_corner_full" />
+            <solid android:color="@android:color/transparent" />
+            <stroke
+                android:width="2dp"
+                android:color="?attr/colorPrimary" />
+        </shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

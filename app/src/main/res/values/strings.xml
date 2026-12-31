@@ -126,14 +126,12 @@
          user force the receiver to publish mDNS even when no BLE pulse is
          in flight — useful when BLE scan is unavailable or the user just
          wants to be discoverable to nearby senders. -->
-    <string name="main_always_visible_title">Always visible</string>
     <string name="main_always_visible_subtitle">Keep this device discoverable on Wi-Fi even without a Bluetooth pulse from a nearby sender. Turn off to save power; the receiver will only appear briefly while a sender is scanning.</string>
     <!-- OFF-state label for the always-visible pill on the Send/Receive
          tab. Phrased as the inverse of the ON-state title so the same
          button reads as a clear two-position switch: ON = "Always
          visible", OFF = "Visible on scan" (i.e. only when a sender's
          BLE pulse wakes the receiver). -->
-    <string name="main_always_visible_off_title">Visible on scan</string>
     <!-- Captions rendered just below the always-visible pill, outside
          the button silhouette. Swapped per pill state so the user
          sees a plain-language summary of what the current state
@@ -607,9 +605,14 @@
          tap (proprietary AID F0534443415244). -->
     <string name="nfc_namecard_hce_service_description">Bada Name Card</string>
     <!-- Settings row that opens the Name Card setup screen. -->
-    <string name="settings_master_on">Bada is on</string>
-    <string name="settings_master_off">Bada is off</string>
-    <string name="main_master_off_caption">Bada is off. Turn it on in Settings to receive files.</string>
+    <string name="main_receive_mode_label">Receive files</string>
+    <string name="main_receive_mode_while_open">While open</string>
+    <string name="main_receive_mode_on_scan">On scan</string>
+    <string name="main_receive_mode_always">Always</string>
+    <string name="main_receive_off_caption">Nearby devices cannot see this device, and no files are received.</string>
+    <string name="main_receive_mode_while_open_caption">Everyone nearby can share with you while Bada is open.</string>
+    <string name="menu_receive_power_off">Turn Bada off</string>
+    <string name="menu_receive_power_on">Turn Bada on</string>
     <string name="settings_name_card_row_title">Name Card</string>
     <string name="settings_name_card_row_subtitle">Set up the contact card you share by tapping phones</string>
     <!-- NameCardSetupActivity (the setup page) -->

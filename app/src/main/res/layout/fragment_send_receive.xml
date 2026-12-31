@@ -119,44 +119,18 @@
 
         </LinearLayout>
 
-        <!--
-          Always-visible toggle (#34) rendered as an on/off pill button
-          rather than a SwitchCompat row. Pinned to the very top of the
-          fragment (just under the activity toolbar) so the discoverable-
-          ness of this device is the first piece of state the user sees.
-          Wiring lives in SendReceiveFragment.refreshVisibilityButton
-          which swaps the background drawable + label between the ON
-          (blue gradient + white text + "Always visible") and OFF
-          (frosted + dark text + "Visible on scan") states.
-
-          The pulse animation that emanates from this button's centre
-          when the ON state is active is rendered by a sibling
-          VisibilityPulseView at the fragment-level FrameLayout root —
-          it sits behind every other child on the z-axis so the
-          polaroid cards and "Waiting for files…" caption paint on
-          top of the pulse without being displaced.
-        -->
-        <Button
-            android:id="@+id/main_always_visible_button"
-            style="?attr/badaVisibilityToggleStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/main_always_visible_off_title" />
+        <include layout="@layout/include_receive_mode" />
 
         <!--
-          Caption below the always-visible pill, OUTSIDE the button
-          silhouette. Plain-language summary of what the current
-          pill state actually does for the user; swapped in lockstep
-          with the pill's label by `SendReceiveFragment.
-          refreshVisibilityButton` (ON → caption_on; OFF → caption_off).
-          The XML default mirrors the OFF state since that is the
-          fragment's initial state on cold start.
+          Caption below the receive mode control: what the selected
+          mode does, or that Bada is off. Set by
+          `SendReceiveFragment.refreshReceiveMode`.
         -->
         <TextView
             android:id="@+id/main_always_visible_caption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="14dp"
             android:gravity="center"
             android:text="@string/main_always_visible_caption_off"
             android:textAppearance="?android:attr/textAppearanceSmall"

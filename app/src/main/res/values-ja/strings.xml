@@ -101,9 +101,7 @@
 
     <!-- Always-visible pill (#34) — ON / OFF labels, tooltip, and
          caption. -->
-    <string name="main_always_visible_title">常に表示</string>
     <string name="main_always_visible_subtitle">近くの送信側からの Bluetooth 信号がなくても、この端末を Wi-Fi 上で見つけられる状態に保ちます。省電力のためオフにすると、送信側がスキャンしている間だけ一時的に表示されます。</string>
-    <string name="main_always_visible_off_title">スキャン時に表示</string>
     <string name="main_always_visible_caption_on">近くにいる誰でも自分にファイルを共有できます。</string>
     <string name="main_always_visible_caption_off">近くの端末が Bluetooth でスキャンしている間だけ有効になります。</string>
 
@@ -399,9 +397,14 @@
     <string name="nfc_tap_hce_service_description">Bada Quick Share タップ共有</string>
     <string name="nfc_hce_service_description">Bada NFC リンク</string>
     <string name="nfc_namecard_hce_service_description">Bada ネームカード</string>
-    <string name="settings_master_on">Bada はオン</string>
-    <string name="settings_master_off">Bada はオフ</string>
-    <string name="main_master_off_caption">Bada はオフです。ファイルを受信するには設定でオンにしてください。</string>
+    <string name="main_receive_mode_label">ファイルの受信</string>
+    <string name="main_receive_mode_while_open">開いている間</string>
+    <string name="main_receive_mode_on_scan">スキャン時</string>
+    <string name="main_receive_mode_always">常に</string>
+    <string name="main_receive_off_caption">近くのデバイスにこのデバイスは表示されず、ファイルを受信しません。</string>
+    <string name="main_receive_mode_while_open_caption">Bada を開いている間、誰でもファイルを共有できます。</string>
+    <string name="menu_receive_power_off">Bada をオフにする</string>
+    <string name="menu_receive_power_on">Bada をオンにする</string>
     <string name="settings_name_card_row_title">ネームカード</string>
     <string name="settings_name_card_row_subtitle">端末同士を重ねて共有する連絡先カードを設定します</string>
     <string name="name_card_activity_label">ネームカード</string>

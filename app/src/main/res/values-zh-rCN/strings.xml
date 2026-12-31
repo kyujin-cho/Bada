@@ -44,9 +44,7 @@
     <string name="main_send_preview_photo_description">最近相册照片预览</string>
 
     <!-- 始终可见开关（#34）—— 开/关标签、提示和说明文字 -->
-    <string name="main_always_visible_title">始终保持可见</string>
     <string name="main_always_visible_subtitle">即使附近没有发送方的 Bluetooth 脉冲信号，也在 Wi-Fi 上保持本设备可被发现。关闭可节省电量；仅在发送方扫描时短暂可见。</string>
-    <string name="main_always_visible_off_title">扫描时可见</string>
     <string name="main_always_visible_caption_on">附近任何人都可以向我共享文件。</string>
     <string name="main_always_visible_caption_off">仅在附近设备通过蓝牙扫描时激活。</string>
 
@@ -372,9 +370,14 @@
     <string name="nfc_tap_hce_service_description">Bada Quick Share 碰一碰分享</string>
     <string name="nfc_hce_service_description">Bada NFC 链接</string>
     <string name="nfc_namecard_hce_service_description">Bada 名片</string>
-    <string name="settings_master_on">Bada 已开启</string>
-    <string name="settings_master_off">Bada 已关闭</string>
-    <string name="main_master_off_caption">Bada 已关闭。要接收文件，请在设置中开启。</string>
+    <string name="main_receive_mode_label">接收文件</string>
+    <string name="main_receive_mode_while_open">打开时</string>
+    <string name="main_receive_mode_on_scan">扫描时</string>
+    <string name="main_receive_mode_always">始终</string>
+    <string name="main_receive_off_caption">附近的设备看不到此设备，也不会接收文件。</string>
+    <string name="main_receive_mode_while_open_caption">打开 Bada 时，附近的任何人都可以分享文件。</string>
+    <string name="menu_receive_power_off">关闭 Bada</string>
+    <string name="menu_receive_power_on">开启 Bada</string>
     <string name="settings_name_card_row_title">名片</string>
     <string name="settings_name_card_row_subtitle">设置手机碰一碰时分享的联系人名片</string>
     <string name="name_card_activity_label">名片</string>

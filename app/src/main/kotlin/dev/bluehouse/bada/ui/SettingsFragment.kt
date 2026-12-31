@@ -5,7 +5,6 @@
  */
 package dev.bluehouse.bada.ui
 
-import android.animation.ArgbEvaluator
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -27,7 +26,6 @@ import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.SwitchCompat
-import androidx.core.content.res.use
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -52,8 +50,6 @@ import dev.bluehouse.bada.ui.theme.AppTheme
 import dev.bluehouse.bada.ui.theme.AppThemePreferences
 import dev.bluehouse.bada.ui.theme.AppThemes
 import dev.bluehouse.bada.ui.theme.ExpressiveLists
-import dev.bluehouse.bada.ui.theme.ExpressiveMotion
-import dev.bluehouse.bada.ui.theme.SpringMorphBackground
 import dev.bluehouse.bada.update.UpdatePreferences
 
 /**
@@ -89,13 +85,6 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
      * selection.
      */
     private lateinit var saveLocationLauncher: ActivityResultLauncher<Uri?>
-
-    /**
-     * Re-renders the master switch from [ReceiverMasterSwitch] so external
-     * changes (for example the Quick Settings tile turning Bada on in #366)
-     * show up when this fragment returns to the foreground.
-     */
-    private var renderMasterSwitch: ((Boolean, Boolean) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -140,7 +129,6 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
             ExpressiveLists.toggleSwitchOnItemClick(list)
         }
 
-        wireMasterSwitch(view)
         wireThemePicker(view)
         wireWallpaperColors(view)
         restoreThemePickerOffset(view)
@@ -347,96 +335,6 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
     }
 
-    /**
-     * Master on/off pill (#239). The row toggles; the switch mirrors the
-     * persisted state. Off stops the receiver service right away, on
-     * starts it again, and the receive tab repaints from the same flag.
-     */
-    private fun wireMasterSwitch(view: View) {
-        val row = view.findViewById<View>(R.id.settings_master_row)
-        val label = view.findViewById<TextView>(R.id.settings_master_label)
-        val switch = view.findViewById<SwitchCompat>(R.id.settings_master_switch)
-        val master = ReceiverMasterSwitch.from(requireContext())
-        val defaultTextColor =
-            requireContext().obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary)).use {
-                it.getColor(0, 0)
-            }
-        // Bada theme: the ON label is the brand accent on a faint brand plate.
-        // Expressive theme: the ON plate is the primary container, so the
-        // label takes its paired on-color for contrast.
-        val accent =
-            if (AppThemes.isExpressive(requireContext())) {
-                AppThemes.color(requireContext(), com.google.android.material.R.attr.colorOnPrimaryContainer)
-            } else {
-                AppThemes.color(requireContext(), R.attr.badaColorAccent)
-            }
-        val onBackground = AppThemes.resourceId(requireContext(), R.attr.badaMasterOnBackground)
-        val offBackground = AppThemes.resourceId(requireContext(), R.attr.badaMasterOffBackground)
-        // Expressive theme: one container that springs between the rounded
-        // rectangle (off) and the pill (on) instead of swapping drawables, with
-        // the label color following the fill. The Bada theme swaps drawables.
-        val morph =
-            if (AppThemes.isExpressive(
-                    requireContext(),
-                )
-            ) {
-                masterRowMorph(row, label, defaultTextColor, accent)
-            } else {
-                null
-            }
-
-        fun render(
-            on: Boolean,
-            animate: Boolean,
-        ) {
-            switch.isChecked = on
-            label.setText(if (on) R.string.settings_master_on else R.string.settings_master_off)
-            when {
-                morph == null -> {
-                    label.setTextColor(if (on) accent else defaultTextColor)
-                    row.setBackgroundResource(if (on) onBackground else offBackground)
-                }
-                animate -> morph.animateTo(on)
-                else -> morph.snapTo(on)
-            }
-        }
-        renderMasterSwitch = { on, animate -> render(on, animate) }
-        render(master.isEnabled(), animate = false)
-        row.setOnClickListener {
-            val next = !master.isEnabled()
-            master.setEnabled(next)
-            render(next, animate = true)
-            // A short squash on the whole row, released on the fast spatial
-            // spring, so the tap itself feels elastic.
-            if (morph != null) ExpressiveMotion.popScale(row, MASTER_ROW_PRESS_SCALE)
-            if (next) {
-                ReceiverForegroundService.start(requireContext())
-            } else {
-                ReceiverForegroundService.stop(requireContext())
-            }
-        }
-    }
-
-    private fun masterRowMorph(
-        row: View,
-        label: TextView,
-        offTextColor: Int,
-        onTextColor: Int,
-    ): SpringMorphBackground {
-        val context = requireContext()
-        val evaluator = ArgbEvaluator()
-        return SpringMorphBackground(
-            view = row,
-            offCornerPx = resources.getDimension(R.dimen.m3e_corner_large),
-            offColor = AppThemes.color(context, com.google.android.material.R.attr.colorSurfaceContainerHighest),
-            onColor = AppThemes.color(context, com.google.android.material.R.attr.colorPrimaryContainer),
-            rippleColor = AppThemes.color(context, androidx.appcompat.R.attr.colorControlHighlight),
-            onColorChanged = { fraction ->
-                label.setTextColor(evaluator.evaluate(fraction, offTextColor, onTextColor) as Int)
-            },
-        )
-    }
-
     /** Identity refreshes restart the receiver only while the master switch is on. */
     private fun startReceiverIfEnabled() {
         if (ReceiverMasterSwitch.isEnabled(requireContext())) ReceiverForegroundService.start(requireContext())
@@ -458,16 +356,11 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
     }
 
     override fun onDestroyView() {
-        renderMasterSwitch = null
         super.onDestroyView()
     }
 
     override fun onResume() {
         super.onResume()
-        // The Quick Settings tile can toggle the master switch while this
-        // fragment is paused — including behind the translucent receive
-        // sheet, which never calls onStop() — so re-render on every resume.
-        renderMasterSwitch?.invoke(ReceiverMasterSwitch.isEnabled(requireContext()), false)
         // Full-screen-intent access is toggled on a system Settings page
         // that, like the battery overlay, can dismiss without fully
         // stopping this activity on some OEM ROMs. Re-check on resume so
@@ -611,9 +504,6 @@ internal class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     private companion object {
         const val TAG = "BadaMain"
-
-        /** Expressive master row: scale it is squashed to on tap before springing back. */
-        const val MASTER_ROW_PRESS_SCALE = 0.97f
 
         /** Theme option description size relative to the option label. */
         const val THEME_DESCRIPTION_SCALE = 0.85f

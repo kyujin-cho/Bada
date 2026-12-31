@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Toolbar power action (#348). Drawn to the same optical size as the QR
+  scanner icon beside it: that icon fills 2..22 of the 24 viewport, so the
+  ring spans 2.35..21.65 across and the stem reaches up to 1.85, with the
+  stroke a little under 2 to match the QR icon's line weight.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,2.75v8.5"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M6.8,5.46a8.75,8.75 0,1 0,10.4 0"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

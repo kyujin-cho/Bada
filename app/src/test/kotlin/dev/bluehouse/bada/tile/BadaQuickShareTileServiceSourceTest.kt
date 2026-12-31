@@ -44,7 +44,7 @@ class BadaQuickShareTileServiceSourceTest {
 
     @Test
     fun `tile starts the receiver when the master switch was off even with an active override`() {
-        assertTrue(source.contains("if (!priorOverrideActive || !masterWasEnabled)"))
+        assertTrue(source.contains("if (!priorOverrideActive || receiverMayBeStopped)"))
         assertTrue(source.contains("ReceiverForegroundService.startWithRadios(this)"))
     }
 

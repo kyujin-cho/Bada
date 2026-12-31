@@ -425,6 +425,13 @@ class MainActivity : AppCompatActivity() {
             }.start()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The Quick Settings tile can turn Bada on while this activity is
+        // only paused behind the receive sheet; repaint the power action.
+        invalidateOptionsMenu()
+    }
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.main_overflow_menu, menu)
         return true
@@ -435,6 +442,7 @@ class MainActivity : AppCompatActivity() {
         // updates" menu item when UpdateRepository surfaces
         // UpdateAvailable, so the in-popup indicator matches the red
         // dot painted on the kebab.
+        prepareReceivePowerItem(menu)
         val item = menu.findItem(R.id.menu_check_updates)
         if (item != null) {
             val rawTitle = getString(R.string.menu_check_updates)
@@ -446,6 +454,33 @@ class MainActivity : AppCompatActivity() {
                 }
         }
         return super.onPrepareOptionsMenu(menu)
+    }
+
+    /**
+     * Toolbar power action (#239, #348): the icon takes the accent color
+     * while Bada receives and the plain icon color while it is off, and the
+     * title names what a tap does.
+     */
+    private fun prepareReceivePowerItem(menu: Menu) {
+        val item = menu.findItem(R.id.menu_receive_power) ?: return
+        val on = ReceiverMasterSwitch.isEnabled(this)
+        item.setTitle(if (on) R.string.menu_receive_power_off else R.string.menu_receive_power_on)
+        val tint = AppThemes.color(this, if (on) R.attr.badaColorAccent else android.R.attr.textColorSecondary)
+        item.icon = ContextCompat.getDrawable(this, R.drawable.ic_power_24)?.mutate()?.apply { setTint(tint) }
+    }
+
+    /**
+     * Turn Bada's receive side off or back on. Off stops the receiver right
+     * away; on starts it in the mode picked before, which the receive tab's
+     * control keeps showing.
+     */
+    private fun toggleReceivePower() {
+        val master = ReceiverMasterSwitch.from(this)
+        val on = !master.isEnabled()
+        master.setEnabled(on)
+        if (on) ReceiverForegroundService.start(this) else ReceiverForegroundService.stop(this)
+        invalidateOptionsMenu()
+        supportFragmentManager.fragments.forEach { (it as? SendReceiveFragment)?.refreshReceiveMode() }
     }
 
     /**
@@ -478,6 +513,10 @@ class MainActivity : AppCompatActivity() {
             }
             R.id.menu_credit -> {
                 startActivity(Intent(this, CreditActivity::class.java))
+                true
+            }
+            R.id.menu_receive_power -> {
+                toggleReceivePower()
                 true
             }
             R.id.menu_scan_qr -> {

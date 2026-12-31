@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Receive mode control (#348): While open / On scan / Always. While open runs
+  the receiver only while a Bada screen is visible and keeps the device visible
+  for that time; On scan and Always keep the receiver in the background, visible
+  only while a nearby device scans or all the time. Turning receiving off is the
+  toolbar's power action; the group is disabled while it is off. Wired in
+  SendReceiveFragment. saveEnabled is off on the segments because the selection
+  always comes from ReceiverMasterSwitch. The highlight is one indicator that
+  SlidingSegmentGroup slides to the selected segment. Icon and label sit side by side;
+  SendReceiveFragment centers the pair inside each segment.
+-->
+<dev.bluehouse.bada.ui.SlidingSegmentGroup xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/main_receive_mode_group"
+    android:layout_width="match_parent"
+    android:layout_height="64dp"
+    android:background="?attr/badaReceiveModeTrackBackground"
+    android:contentDescription="@string/main_receive_mode_label"
+    android:orientation="horizontal"
+    android:padding="5dp">
+
+    <androidx.appcompat.widget.AppCompatRadioButton
+        android:id="@+id/main_receive_mode_while_open"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="?attr/badaReceiveModeSegmentBackground"
+        android:button="@null"
+        android:drawableStart="@drawable/avd_receive_while_open"
+        android:drawablePadding="6dp"
+        android:drawableTint="@color/receive_mode_segment_text"
+        android:ellipsize="end"
+        android:gravity="start|center_vertical"
+        android:maxLines="1"
+        android:paddingHorizontal="4dp"
+        android:saveEnabled="false"
+        android:text="@string/main_receive_mode_while_open"
+        android:textColor="@color/receive_mode_segment_text"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <androidx.appcompat.widget.AppCompatRadioButton
+        android:id="@+id/main_receive_mode_on_scan"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="4dp"
+        android:layout_weight="1"
+        android:background="?attr/badaReceiveModeSegmentBackground"
+        android:button="@null"
+        android:drawableStart="@drawable/avd_receive_on_scan"
+        android:drawablePadding="6dp"
+        android:drawableTint="@color/receive_mode_segment_text"
+        android:ellipsize="end"
+        android:gravity="start|center_vertical"
+        android:maxLines="1"
+        android:paddingHorizontal="4dp"
+        android:saveEnabled="false"
+        android:text="@string/main_receive_mode_on_scan"
+        android:textColor="@color/receive_mode_segment_text"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <androidx.appcompat.widget.AppCompatRadioButton
+        android:id="@+id/main_receive_mode_always"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="4dp"
+        android:layout_weight="1"
+        android:background="?attr/badaReceiveModeSegmentBackground"
+        android:button="@null"
+        android:drawableStart="@drawable/avd_receive_always"
+        android:drawablePadding="6dp"
+        android:drawableTint="@color/receive_mode_segment_text"
+        android:ellipsize="end"
+        android:gravity="start|center_vertical"
+        android:maxLines="1"
+        android:paddingHorizontal="4dp"
+        android:saveEnabled="false"
+        android:text="@string/main_receive_mode_always"
+        android:textColor="@color/receive_mode_segment_text"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+</dev.bluehouse.bada.ui.SlidingSegmentGroup>

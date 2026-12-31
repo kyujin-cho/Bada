@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Receive mode control, Bada theme: a segment. The selection highlight is the
+  group's sliding indicator (bada_receive_mode_indicator), which is also the
+  touch feedback, so there is no press ripple; the segment itself only carries
+  the focus ring for D-Pad and keyboard.
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="20dp" />
+            <solid android:color="@android:color/transparent" />
+            <stroke
+                android:width="2dp"
+                android:color="@color/focus_ring_stroke" />
+        </shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

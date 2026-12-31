@@ -110,8 +110,10 @@
         <item name="badaCardBackground">@drawable/settings_card_background</item>
         <item name="badaFieldBackground">@drawable/qr_url_background</item>
         <item name="badaInputBackground">@drawable/settings_input_background</item>
-        <item name="badaMasterOnBackground">@drawable/settings_master_on_background</item>
-        <item name="badaMasterOffBackground">@drawable/settings_master_off_background</item>
+        <item name="badaReceiveModeTrackBackground">@drawable/bada_receive_mode_track</item>
+        <item name="badaReceiveModeSegmentBackground">@drawable/bada_receive_mode_segment</item>
+        <item name="badaReceiveModeIndicator">@drawable/bada_receive_mode_indicator</item>
+        <item name="badaReceiveModeOnTextColor">@color/brand_primary</item>
         <item name="badaSheetBackground">@drawable/send_sheet_background</item>
         <item name="badaHeroCardBackground">@drawable/dialog_gradient_background</item>
         <item name="badaPinBackground">@drawable/pin_state_background</item>
@@ -128,7 +130,6 @@
         <item name="badaPrimaryButtonStyle">@style/Widget.Bada.Button</item>
         <item name="badaOutlineButtonStyle">@style/Widget.Bada.Button.Outline</item>
         <item name="badaBannerButtonStyle">@style/Widget.Bada.Button.BannerAction</item>
-        <item name="badaVisibilityToggleStyle">@style/Widget.Bada.Button</item>
         <item name="badaBottomNavStyle">@style/Widget.Bada.BottomNav</item>
         <item name="badaNavPillStyle">@style/Widget.Bada.NavPill</item>
         <item name="badaToolbarThemeOverlay">@style/ThemeOverlay.Bada.ToolbarNoRipple</item>

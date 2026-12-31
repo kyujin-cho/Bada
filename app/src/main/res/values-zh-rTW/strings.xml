@@ -64,9 +64,7 @@
 
     <!-- Always-visible pill (#34) — ON / OFF labels, tooltip, and
          caption. -->
-    <string name="main_always_visible_title">隨時可見</string>
     <string name="main_always_visible_subtitle">即使附近沒有傳送端送出的藍牙脈衝，也讓這部裝置在 Wi-Fi 上保持可被搜尋。關閉此選項可節省電力；接收端僅會在傳送端掃描時短暫顯示。</string>
-    <string name="main_always_visible_off_title">掃描時可見</string>
     <string name="main_always_visible_caption_on">附近所有人都可以傳送檔案過來。</string>
     <string name="main_always_visible_caption_off">僅在附近裝置透過藍牙掃描時啟用。</string>
 
@@ -396,9 +394,14 @@
     <string name="nfc_tap_hce_service_description">Bada Quick Share 輕觸分享</string>
     <string name="nfc_hce_service_description">Bada NFC 連結</string>
     <string name="nfc_namecard_hce_service_description">Bada 名片</string>
-    <string name="settings_master_on">Bada 已開啟</string>
-    <string name="settings_master_off">Bada 已關閉</string>
-    <string name="main_master_off_caption">Bada 已關閉。要接收檔案，請在設定中開啟。</string>
+    <string name="main_receive_mode_label">接收檔案</string>
+    <string name="main_receive_mode_while_open">開啟時</string>
+    <string name="main_receive_mode_on_scan">掃描時</string>
+    <string name="main_receive_mode_always">一律</string>
+    <string name="main_receive_off_caption">附近的裝置看不到此裝置，也不會接收檔案。</string>
+    <string name="main_receive_mode_while_open_caption">開啟 Bada 時，附近的任何人都可以分享檔案。</string>
+    <string name="menu_receive_power_off">關閉 Bada</string>
+    <string name="menu_receive_power_on">開啟 Bada</string>
     <string name="settings_name_card_row_title">名片</string>
     <string name="settings_name_card_row_subtitle">設定手機輕碰時分享的聯絡人名片</string>
     <string name="name_card_activity_label">名片</string>

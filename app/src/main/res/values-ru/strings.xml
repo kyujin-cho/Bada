@@ -93,9 +93,7 @@
     <string name="main_send_preview_photo_description">Предпросмотр недавнего фото из галереи</string>
 
     <!-- Receiver visibility controls. -->
-    <string name="main_always_visible_title">Всегда доступно</string>
     <string name="main_always_visible_subtitle">Оставлять устройство видимым по Wi-Fi, даже когда поблизости нет отправителя с Bluetooth-сигналом. Выключите, чтобы экономить заряд: приёмник будет появляться ненадолго, только пока отправитель выполняет поиск.</string>
-    <string name="main_always_visible_off_title">Доступно при поиске</string>
     <string name="main_always_visible_caption_on">Любой поблизости может отправить мне файлы.</string>
     <string name="main_always_visible_caption_off">Активно, только пока устройство поблизости выполняет поиск по Bluetooth.</string>
     <string name="main_bug_report_title">Встряхните, чтобы сообщить об ошибке</string>
@@ -369,9 +367,14 @@
     <string name="nfc_namecard_hce_service_description">Bada: визитка</string>
 
     <!-- Name Card. -->
-    <string name="settings_master_on">Bada включена</string>
-    <string name="settings_master_off">Bada выключена</string>
-    <string name="main_master_off_caption">Bada выключена. Включите её в настройках, чтобы принимать файлы.</string>
+    <string name="main_receive_mode_label">Приём файлов</string>
+    <string name="main_receive_mode_while_open">Когда открыто</string>
+    <string name="main_receive_mode_on_scan">При поиске</string>
+    <string name="main_receive_mode_always">Всегда</string>
+    <string name="main_receive_off_caption">Устройства поблизости не видят это устройство, файлы не принимаются.</string>
+    <string name="main_receive_mode_while_open_caption">Пока Bada открыта, любой поблизости может отправить файлы.</string>
+    <string name="menu_receive_power_off">Выключить Bada</string>
+    <string name="menu_receive_power_on">Включить Bada</string>
     <string name="settings_name_card_row_title">Визитка</string>
     <string name="settings_name_card_row_subtitle">Настройте контактную карточку, которой делитесь касанием телефонов</string>
     <string name="name_card_activity_label">Визитка</string>
