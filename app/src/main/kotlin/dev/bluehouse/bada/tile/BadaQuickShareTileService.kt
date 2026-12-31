@@ -135,12 +135,14 @@ internal class BadaQuickShareTileService : TileService() {
                 // (API 31+) extends IllegalStateException, and a Quick
                 // Settings tap is NOT one of the platform's documented
                 // start exemptions. When Bada is fully backgrounded the
-                // start can be rejected — roll back everything we changed
-                // and bounce into the app, which starts the receiver from a
-                // visible (exempt) context.
+                // start can be rejected — roll back the visibility bump and
+                // bounce into the app, which starts the receiver from a
+                // visible (exempt) context. The master switch stays on:
+                // MainActivity only starts the receiver while it is on, so
+                // turning it back off here would leave the user in an app
+                // with Bada still off, which is what #366 set out to fix.
                 Log.w(TAG, "Foreground-service start from tile rejected; opening app instead", e)
                 if (!priorOverrideActive) MdnsVisibilityOverrideHolder.setAlwaysVisible(false)
-                if (!masterWasEnabled) master.setEnabled(false)
                 openApp()
                 return
             }

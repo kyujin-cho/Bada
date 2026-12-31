@@ -18,8 +18,8 @@ import java.io.File
  * off. A plain JVM test cannot instantiate `TileService` without pulling
  * Robolectric into `:app`, so pin the small control-flow contract at its
  * owner: permissions still route to onboarding, an off master switch is
- * turned on and backed by a receiver start, and a rejected start rolls the
- * changes back.
+ * turned on and backed by a receiver start, and a rejected start rolls
+ * back the visibility bump but leaves the switch on for the app to act on.
  */
 class BadaQuickShareTileServiceSourceTest {
     private val source: String by lazy {
@@ -49,12 +49,14 @@ class BadaQuickShareTileServiceSourceTest {
     }
 
     @Test
-    fun `failed receiver start rolls back master switch and visibility changes`() {
+    fun `failed receiver start rolls back visibility and keeps the master switch on`() {
         assertTrue(
             source.contains(
                 "if (!priorOverrideActive) MdnsVisibilityOverrideHolder.setAlwaysVisible(false)",
             ),
         )
-        assertTrue(source.contains("if (!masterWasEnabled) master.setEnabled(false)"))
+        // The app the tile falls back to only starts the receiver while the
+        // master switch is on, so the fallback must not turn it off again.
+        assertFalse(source.contains("master.setEnabled(false)"))
     }
 }
