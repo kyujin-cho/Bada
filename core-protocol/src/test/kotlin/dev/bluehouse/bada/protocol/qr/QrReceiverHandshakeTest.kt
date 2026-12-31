@@ -40,4 +40,39 @@ class QrReceiverHandshakeTest {
         assertThat(a).hasLength(QrReceiverHandshake.TAG_LEN)
         assertThat(a).isNotEqualTo(b)
     }
+
+    /**
+     * Vector captured on 2026-12-31: a Galaxy Z Fold7 (Samsung Quick Share
+     * on GMS 26.49.34) showed this QR code and Bada received a text from
+     * it. The Galaxy's PairedKeyEncryption carried `senderData` for this
+     * UKEY2 authString, and the Galaxy accepted `receiverData` from Bada.
+     */
+    @Test
+    fun `matches the values exchanged with a Samsung Quick Share sender`() {
+        val key = QrScannedKey.parse(SAMSUNG_QR) as QrScannedKey.Symmetric
+        val authString = hex("48800a2d7cb15432efd4f3cb3088a648b5ce3d197cf5f3eadfba2aff7885741f")
+        val senderData = hex("5542a7a40c5d937f7a114b5436e2b25c")
+
+        assertThat(QrReceiverHandshake.verifySymmetricSender(key, authString, senderData)).isTrue()
+        assertThat(QrReceiverHandshake.compute(key, authString)).isEqualTo(hex("57ec2bb98ecc8bee98fa9f47a6d650d6"))
+    }
+
+    @Test
+    fun `a symmetric sender must hold the scanned key and use this authString`() {
+        val key = QrScannedKey.parse(SAMSUNG_QR) as QrScannedKey.Symmetric
+        val other = QrScannedKey.parse("https://qr.quickshare.samsungcloud.com/jkxea1MxWyv5") as QrScannedKey.Symmetric
+        val authString = hex("48800a2d7cb15432efd4f3cb3088a648b5ce3d197cf5f3eadfba2aff7885741f")
+        val senderData = hex("5542a7a40c5d937f7a114b5436e2b25c")
+
+        assertThat(QrReceiverHandshake.verifySymmetricSender(other, authString, senderData)).isFalse()
+        assertThat(QrReceiverHandshake.verifySymmetricSender(key, ByteArray(32), senderData)).isFalse()
+        assertThat(QrReceiverHandshake.verifySymmetricSender(key, authString, ByteArray(0))).isFalse()
+        // The receiver's own tag is not a valid sender proof: the roles are bound into the MAC.
+        val receiverData = QrReceiverHandshake.compute(key, authString)
+        assertThat(QrReceiverHandshake.verifySymmetricSender(key, authString, receiverData)).isFalse()
+    }
+
+    private companion object {
+        const val SAMSUNG_QR = "https://qr.quickshare.samsungcloud.com/jkxea1MxWyv4"
+    }
 }

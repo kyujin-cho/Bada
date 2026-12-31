@@ -28,6 +28,7 @@ import dev.bluehouse.bada.protocol.medium.probeNearbyMultiplexServerTransport
 import dev.bluehouse.bada.protocol.payload.FileDestinationFactory
 import dev.bluehouse.bada.protocol.qr.GeneratedQrKeyData
 import dev.bluehouse.bada.protocol.qr.QrKeyData
+import dev.bluehouse.bada.protocol.qr.QrScannedKey
 import dev.bluehouse.bada.protocol.transport.ConnectedTransport
 import dev.bluehouse.bada.protocol.transport.FramedConnection
 import dev.bluehouse.bada.protocol.transport.asConnectedTransport
@@ -443,14 +444,23 @@ class OutboundConnectionTest {
     fun `QR path - receiver holding the scanned key sees a verified sender`() =
         runBlocking {
             val sender = QrKeyData.generate()
-            assertThat(runQrLoopback(sender, receiverKey = sender.qrKeyData)).isTrue()
+            assertThat(runQrLoopback(sender, receiverKey = QrScannedKey.PublicKey(sender.qrKeyData))).isTrue()
         }
 
     @Test
     fun `QR path - receiver holding another code's key does not trust the sender`() =
         runBlocking {
             val sender = QrKeyData.generate()
-            assertThat(runQrLoopback(sender, receiverKey = QrKeyData.generate().qrKeyData)).isFalse()
+            val other = QrScannedKey.PublicKey(QrKeyData.generate().qrKeyData)
+            assertThat(runQrLoopback(sender, receiverKey = other)).isFalse()
+        }
+
+    @Test
+    fun `QR path - receiver holding a Samsung symmetric key does not trust a signing sender`() =
+        runBlocking {
+            val sender = QrKeyData.generate()
+            val scanned = QrScannedKey.parse("https://qr.quickshare.samsungcloud.com/AbCdEfGh1234")!!
+            assertThat(runQrLoopback(sender, receiverKey = scanned)).isFalse()
         }
 
     /**
@@ -460,7 +470,7 @@ class OutboundConnectionTest {
      */
     private suspend fun runQrLoopback(
         sender: GeneratedQrKeyData,
-        receiverKey: QrKeyData,
+        receiverKey: QrScannedKey,
     ): Boolean =
         withTimeout(WALLCLOCK_TIMEOUT_MS) {
             val (port, accept) = listenAndAcceptInBackground()

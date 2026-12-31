@@ -411,6 +411,17 @@
                     android:path="/qrcode"
                     android:scheme="https" />
             </intent-filter>
+            <!-- The link in a Samsung Quick Share (Galaxy) QR code. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="qr.quickshare.samsungcloud.com"
+                    android:scheme="https" />
+            </intent-filter>
         </activity>
 
         <!--

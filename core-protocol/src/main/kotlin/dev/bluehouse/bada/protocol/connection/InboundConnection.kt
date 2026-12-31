@@ -11,7 +11,7 @@ import dev.bluehouse.bada.protocol.medium.Medium
 import dev.bluehouse.bada.protocol.medium.MediumRegistry
 import dev.bluehouse.bada.protocol.payload.FileDestinationFactory
 import dev.bluehouse.bada.protocol.payload.PayloadProtocolException
-import dev.bluehouse.bada.protocol.qr.QrKeyData
+import dev.bluehouse.bada.protocol.qr.QrScannedKey
 import dev.bluehouse.bada.protocol.transport.ConnectedTransport
 import dev.bluehouse.bada.protocol.transport.EndOfFrameStream
 import dev.bluehouse.bada.protocol.transport.asConnectedTransport
@@ -147,7 +147,7 @@ public class InboundConnection(
      * ([dev.bluehouse.bada.protocol.qr.QrReceiverHandshake]) to its
      * PairedKeyEncryption, which a stock QR sender requires.
      */
-    private val qrKeyProvider: () -> QrKeyData? = { null },
+    private val qrKeyProvider: () -> QrScannedKey? = { null },
 ) {
     public constructor(
         socket: Socket,

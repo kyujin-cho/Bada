@@ -10,9 +10,8 @@ import dev.bluehouse.bada.protocol.connection.OutboundConnection
 import dev.bluehouse.bada.protocol.connection.isTerminal
 import dev.bluehouse.bada.protocol.endpoint.EndpointInfo
 import dev.bluehouse.bada.protocol.endpoint.TlvRecord
-import dev.bluehouse.bada.protocol.qr.QrKeyData
 import dev.bluehouse.bada.protocol.qr.QrKeyDerivation
-import dev.bluehouse.bada.protocol.qr.QrUrl
+import dev.bluehouse.bada.protocol.qr.QrScannedKey
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -26,7 +25,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Receiver side of the Quick Share QR-code path: this device scanned the
- * QR code a sender is showing (`https://quickshare.google/qrcode#key=...`).
+ * QR code a sender is showing: a Google code
+ * (`https://quickshare.google/qrcode#key=...`) or a Samsung Quick Share
+ * code (`https://qr.quickshare.samsungcloud.com/<id>`), see [QrScannedKey].
  *
  * Per NearDrop's PROTOCOL.md, the scanning device derives the 16-byte
  * advertising token from the code's key (HKDF, [QrKeyDerivation]) and adds
@@ -53,7 +54,7 @@ public object QrReceiveSession {
      * the code requires before it sends anything.
      */
     @Volatile
-    private var scannedKey: QrKeyData? = null
+    private var scannedKey: QrScannedKey? = null
 
     /**
      * Endpoint id advertised while the session is active. Fresh for every
@@ -90,7 +91,7 @@ public object QrReceiveSession {
         url: String,
         holdBle: Boolean = false,
     ): Boolean {
-        val keyData = QrUrl.parse(url.trim()) ?: return false
+        val keyData = QrScannedKey.parse(url.trim()) ?: return false
         scannedKey = keyData
         sessionEndpointId = OutboundConnection.generateEndpointId().toByteArray(Charsets.US_ASCII)
         advertisingToken = QrKeyDerivation.deriveKeys(keyData).advertisingToken
@@ -131,7 +132,7 @@ public object QrReceiveSession {
     internal fun endpointIdOverride(): ByteArray? = sessionEndpointId?.copyOf()
 
     /** Key of the active session's QR code, or null when no session is active. */
-    internal fun keyData(): QrKeyData? = scannedKey
+    internal fun keyData(): QrScannedKey? = scannedKey
 
     /** [info] with the active session's QR record, or without any QR record. */
     internal fun applyTo(info: EndpointInfo): EndpointInfo = withQrToken(info, advertisingToken)

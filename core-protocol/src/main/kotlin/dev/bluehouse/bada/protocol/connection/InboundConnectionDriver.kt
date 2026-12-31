@@ -23,8 +23,8 @@ import dev.bluehouse.bada.protocol.payload.PayloadAssembler
 import dev.bluehouse.bada.protocol.payload.PayloadEvent
 import dev.bluehouse.bada.protocol.payload.PayloadTransferEncoder
 import dev.bluehouse.bada.protocol.qr.QrHandshakeVerifier
-import dev.bluehouse.bada.protocol.qr.QrKeyData
 import dev.bluehouse.bada.protocol.qr.QrReceiverHandshake
+import dev.bluehouse.bada.protocol.qr.QrScannedKey
 import dev.bluehouse.bada.protocol.sharing.InboundSharingFsm
 import dev.bluehouse.bada.protocol.sharing.InboundSharingState
 import dev.bluehouse.bada.protocol.sharing.SharingFrame
@@ -113,7 +113,7 @@ internal class InboundConnectionDriver(
      */
     private val upgradeAcceptTimeoutMillis: Long = BandwidthUpgradeOrchestrator.UPGRADE_TIMEOUT_MILLIS,
     /** See [InboundConnection]'s `qrKeyProvider`. */
-    private val qrKeyProvider: () -> QrKeyData? = { null },
+    private val qrKeyProvider: () -> QrScannedKey? = { null },
 ) {
     /** Receiver QR handshake tag for this session; null without a scanned QR code. */
     private var qrHandshakeData: ByteArray? = null

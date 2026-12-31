@@ -13,6 +13,7 @@ import dev.bluehouse.bada.protocol.endpoint.EndpointInfo
 import dev.bluehouse.bada.protocol.endpoint.TlvRecord
 import dev.bluehouse.bada.protocol.qr.QrKeyData
 import dev.bluehouse.bada.protocol.qr.QrKeyDerivation
+import dev.bluehouse.bada.protocol.qr.QrScannedKey
 import dev.bluehouse.bada.protocol.qr.QrTlvMatcher
 import dev.bluehouse.bada.protocol.qr.QrUrl
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -61,6 +62,19 @@ class QrReceiveSessionTest {
         // Other records are kept, and the endpoint survives the wire round-trip.
         assertThat(advertised.tlvRecords.first()).isEqualTo(vendorRecord)
         assertThat(EndpointInfo.parse(advertised.serialize())).isEqualTo(advertised)
+    }
+
+    @Test
+    fun `a Samsung code starts a session that advertises its symmetric key's token`() {
+        val url = "https://qr.quickshare.samsungcloud.com/jkxea1MxWyv4"
+
+        assertThat(QrReceiveSession.start(url)).isTrue()
+        val advertised = QrReceiveSession.applyTo(endpoint(listOf(vendorRecord)))
+
+        val senderKeys = QrKeyDerivation.deriveKeys(QrScannedKey.parse(url)!!)
+        assertThat(QrTlvMatcher.matches(advertised, senderKeys))
+            .isEqualTo(QrTlvMatcher.QrMatchResult.VisibleMatch)
+        assertThat(QrReceiveSession.keyData()).isInstanceOf(QrScannedKey.Symmetric::class.java)
     }
 
     @Test
