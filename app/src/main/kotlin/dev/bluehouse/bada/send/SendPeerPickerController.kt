@@ -477,6 +477,9 @@ internal class SendPeerPickerController(
         }
         lastRenderedRowSnapshot = targetSnapshot
 
+        val focusedPeerId = (container.focusedChild as? DeviceIconView)?.peerId
+        var viewToRefocus: View? = null
+
         container.removeAllViews()
         for (target in targetRows) {
             val stableId = target.peer.stableId
@@ -493,6 +496,12 @@ internal class SendPeerPickerController(
                 peers.firstOrNull { it.stableId == stableId }?.let(onPeerSelected)
             }
             container.addView(icon)
+            if (stableId == focusedPeerId) {
+                viewToRefocus = icon
+            }
+        }
+        if (focusedPeerId != null) {
+            (viewToRefocus ?: container.getChildAt(0))?.requestFocus()
         }
         // Empty-state visibility is gated on [EmptyPeerHintTimer] inside
         // [updateEmptyPeerHintVisibility] so the "no devices nearby yet"

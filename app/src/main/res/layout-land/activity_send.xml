@@ -33,7 +33,10 @@
         android:id="@+id/send_sheet_scrim"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@android:color/transparent" />
+        android:background="@android:color/transparent"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:importantForAccessibility="no" />
 
     <dev.bluehouse.bada.ui.sheet.DraggableSheetLayout
         android:id="@+id/send_sheet"
@@ -226,7 +229,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="8dp"
-                            android:background="?attr/selectableItemBackground"
+                            android:background="@drawable/text_link_focus_background"
                             android:clickable="true"
                             android:focusable="true"
                             android:paddingTop="6dp"
@@ -249,6 +252,7 @@
                             android:id="@+id/send_peer_scroll"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
+                            android:descendantFocusability="afterDescendants"
                             android:fadingEdgeLength="32dp"
                             android:fillViewport="true"
                             android:overScrollMode="never"
@@ -525,6 +529,7 @@
                 android:id="@+id/send_qr_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:descendantFocusability="afterDescendants"
                 android:fillViewport="true"
                 android:overScrollMode="never"
                 android:visibility="gone">

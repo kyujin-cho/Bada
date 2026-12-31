@@ -673,7 +673,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:background="?attr/selectableItemBackground"
+                        android:background="@drawable/text_link_focus_background"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"

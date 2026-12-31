@@ -55,6 +55,9 @@
          higher alpha so the instant pressed cue stays legible on the
          darker plate. See values/colors.xml for why this exists. -->
     <color name="frosted_button_pressed">#455B82FF</color>
+    <!-- D-Pad / keyboard focus highlight on dark surfaces (#363). -->
+    <color name="frosted_button_focused">#335B82FF</color>
+    <color name="focus_ring_stroke">#FF5B82FF</color>
 
     <!-- Popup menu surface flips dark too — keeping it white on
          dark would create a glaring rectangle when the toolbar
