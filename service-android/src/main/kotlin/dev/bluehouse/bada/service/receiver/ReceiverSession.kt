@@ -493,6 +493,7 @@ public interface TcpServerFactory {
                         mediumRegistry = mediumRegistry,
                         preBoundSocket = NfcColdReceiverPrimer.takePreBoundSocket(),
                         logger = logger,
+                        qrKeyProvider = QrReceiveSession::keyData,
                     )
             }
     }

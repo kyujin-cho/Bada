@@ -11,6 +11,7 @@ import dev.bluehouse.bada.protocol.medium.Medium
 import dev.bluehouse.bada.protocol.medium.MediumRegistry
 import dev.bluehouse.bada.protocol.payload.FileDestinationFactory
 import dev.bluehouse.bada.protocol.payload.PayloadProtocolException
+import dev.bluehouse.bada.protocol.qr.QrKeyData
 import dev.bluehouse.bada.protocol.transport.ConnectedTransport
 import dev.bluehouse.bada.protocol.transport.EndOfFrameStream
 import dev.bluehouse.bada.protocol.transport.asConnectedTransport
@@ -139,6 +140,14 @@ public class InboundConnection(
      * inject shorter values; production keeps the orchestrator default.
      */
     internal val upgradeAcceptTimeoutMillis: Long = BandwidthUpgradeOrchestrator.UPGRADE_TIMEOUT_MILLIS,
+    /**
+     * Key of the QR code this device scanned, while one is active; null
+     * otherwise. Read once per connection after UKEY2. When non-null the
+     * receiver adds the QR handshake tag
+     * ([dev.bluehouse.bada.protocol.qr.QrReceiverHandshake]) to its
+     * PairedKeyEncryption, which a stock QR sender requires.
+     */
+    private val qrKeyProvider: () -> QrKeyData? = { null },
 ) {
     public constructor(
         socket: Socket,
@@ -295,6 +304,7 @@ public class InboundConnection(
                 logger = logger,
                 safeToDisconnectVersion = safeToDisconnectVersion,
                 upgradeAcceptTimeoutMillis = upgradeAcceptTimeoutMillis,
+                qrKeyProvider = qrKeyProvider,
             )
 
         return try {

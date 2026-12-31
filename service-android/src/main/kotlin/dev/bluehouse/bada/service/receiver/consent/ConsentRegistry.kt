@@ -67,7 +67,11 @@ public class ConsentRegistry {
      *   subclassing the (final) `InboundConnection` class. Default is
      *   `connection::submitUserConsent` so callers normally don't
      *   specify it.
+     * @property preAccepted True when the transfer was already accepted
+     *   without a prompt (a QR-verified sender). The modal then shows only
+     *   progress and the result, with no Accept / Reject buttons.
      */
+    @Suppress("LongParameterList") // One field per piece of prompt context.
     public class Entry(
         public val connection: InboundConnection,
         public val sourceDeviceName: String?,
@@ -76,6 +80,7 @@ public class ConsentRegistry {
         public val totalSize: Long,
         public val items: List<TransferItem> = emptyList(),
         submitConsent: ((Boolean) -> Unit)? = null,
+        public val preAccepted: Boolean = false,
     ) {
         /**
          * The decision sink. Defaults to `connection::submitUserConsent`

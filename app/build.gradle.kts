@@ -234,6 +234,13 @@ dependencies {
     // ZXing (`zxing-android-embedded`) is intentionally not used.
     implementation(libs.zxing.core)
 
+    // CameraX — camera preview and frame analysis for the receiver-side QR
+    // scanner (ScanQrActivity, #20): scanning a sender's Quick Share QR code
+    // without Play services. ZXing core (above) decodes the frames.
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+
     // WorkManager — runs the automatic update check (UpdateCheckWorker): a
     // 6-hourly PeriodicWork, scheduled in BadaApplication.onCreate, that polls
     // GitHub Releases and posts an "update available" notification. WorkManager

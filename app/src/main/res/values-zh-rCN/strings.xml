@@ -419,4 +419,18 @@
     <string name="settings_theme_material_expressive_description">Google 的 Material 设计，带有鲜明的色彩、会变形的按钮和弹簧动效。</string>
     <string name="settings_wallpaper_colors_title">壁纸颜色</string>
     <string name="settings_wallpaper_colors_subtitle">让应用颜色与壁纸保持一致。</string>
+
+    <!-- Receive by scanning a QR code. -->
+    <string name="consent_state_copy_text">复制</string>
+    <string name="consent_state_text_copied">已复制到剪贴板</string>
+    <string name="consent_state_qr_connecting">正在连接发送设备…</string>
+    <string name="menu_scan_qr">扫描二维码</string>
+    <string name="scan_qr_title">扫描二维码</string>
+    <string name="scan_qr_hint">请将相机对准发送设备上显示的 Quick Share 二维码。</string>
+    <string name="scan_qr_not_quick_share">这不是 Quick Share 二维码。请将相机对准发送设备上显示的二维码。</string>
+    <string name="scan_qr_link_body">要从显示此二维码的设备接收文件吗？</string>
+    <string name="scan_qr_receive">接收</string>
+    <string name="scan_qr_camera_denied">扫描二维码需要相机权限。请在应用设置中允许，或用 Bada 打开二维码的链接。</string>
+    <string name="scan_qr_camera_error">无法启动相机。</string>
+    <string name="scan_qr_master_off">Bada 已关闭。请在设置中开启以接收文件。</string>
 </resources>

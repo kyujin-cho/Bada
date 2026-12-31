@@ -71,9 +71,12 @@ public object QrUrl {
      * base64, or a payload that does not match the 35-byte QR layout.
      *
      * The accept-set is deliberately tight. We do not normalize the scheme
-     * casing, do not tolerate query parameters, and do not accept extra
-     * fragment parameters. A QR code that doesn't match this exact shape
-     * isn't one we generated; the safe default is to skip it.
+     * casing and do not accept extra fragment parameters. A query string is
+     * tolerated and ignored: stock Quick Share (GMS 26.49, December 2026)
+     * shows `https://quickshare.google/qrcode?r=<id>#key=<payload>`. The
+     * `r` value serves its iPhone / web upload flow and holds no key. A QR
+     * code that doesn't match this shape isn't a Quick Share code; the safe
+     * default is to skip it.
      */
     @Suppress("ReturnCount")
     public fun parse(url: String): QrKeyData? {
@@ -84,7 +87,9 @@ public object QrUrl {
         val urlPart = url.substring(0, hashIndex)
         val fragment = url.substring(hashIndex + 1)
 
-        if (urlPart != URL_PREFIX) return null
+        // Path must be exactly /qrcode; an optional query (stock senders
+        // add `?r=<id>`) is ignored.
+        if (urlPart != URL_PREFIX && !urlPart.startsWith("$URL_PREFIX?")) return null
 
         // Fragment must be exactly `key=<payload>` — no extra params, no
         // ampersand-separated values. That's how we generate it; deviations

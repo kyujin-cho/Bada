@@ -443,4 +443,18 @@
     <string name="settings_theme_material_expressive_description">Google 的 Material 設計，帶有鮮明的色彩、會變形的按鈕和彈簧動態效果。</string>
     <string name="settings_wallpaper_colors_title">桌布顏色</string>
     <string name="settings_wallpaper_colors_subtitle">讓應用程式顏色與桌布保持一致。</string>
+
+    <!-- Receive by scanning a QR code. -->
+    <string name="consent_state_copy_text">複製</string>
+    <string name="consent_state_text_copied">已複製到剪貼簿</string>
+    <string name="consent_state_qr_connecting">正在連線到傳送裝置…</string>
+    <string name="menu_scan_qr">掃描 QR code</string>
+    <string name="scan_qr_title">掃描 QR code</string>
+    <string name="scan_qr_hint">請將相機對準傳送裝置上顯示的 Quick Share QR code。</string>
+    <string name="scan_qr_not_quick_share">這不是 Quick Share QR code。請將相機對準傳送裝置上顯示的 QR code。</string>
+    <string name="scan_qr_link_body">要從顯示這個 QR code 的裝置接收檔案嗎？</string>
+    <string name="scan_qr_receive">接收</string>
+    <string name="scan_qr_camera_denied">掃描 QR code 需要相機權限。請在應用程式設定中允許，或用 Bada 開啟 QR code 的連結。</string>
+    <string name="scan_qr_camera_error">無法啟動相機。</string>
+    <string name="scan_qr_master_off">Bada 已關閉。請在設定中開啟以接收檔案。</string>
 </resources>

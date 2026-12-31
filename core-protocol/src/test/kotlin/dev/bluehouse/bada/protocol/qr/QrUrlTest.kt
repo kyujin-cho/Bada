@@ -50,6 +50,15 @@ class QrUrlTest {
     }
 
     @Test
+    fun `parse ignores the query string stock Quick Share adds`() {
+        // Shape shown by a Pixel 6 with GMS 26.49 (December 2026).
+        val keyData = QrKeyData(0x02, ByteArray(QrKeyData.X_COORDINATE_LEN) { (it * 3).toByte() })
+        val payload = Base64Url.encode(keyData.encode())
+        assertThat(QrUrl.parse("https://quickshare.google/qrcode?r=7nWG#key=$payload")).isEqualTo(keyData)
+        assertThat(QrUrl.parse("https://quickshare.google/qrcodex?r=7nWG#key=$payload")).isNull()
+    }
+
+    @Test
     fun `parse returns null for a URL with no fragment`() {
         assertThat(QrUrl.parse("https://quickshare.google/qrcode")).isNull()
         assertThat(QrUrl.parse("https://quickshare.google/qrcode?key=foo")).isNull()

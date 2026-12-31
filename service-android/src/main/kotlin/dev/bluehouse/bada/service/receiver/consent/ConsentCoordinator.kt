@@ -12,6 +12,7 @@ import dev.bluehouse.bada.protocol.server.InboundConnectionCompletion
 import dev.bluehouse.bada.service.receiver.foreground.AppForegroundState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -102,6 +103,12 @@ public class ConsentCoordinator(
      * unit tests never have to provide a real Context.
      */
     private val diagnostic: (String) -> Unit = {},
+    /**
+     * Called after a transfer from a sender that proved it showed the
+     * scanned QR code ([dev.bluehouse.bada.protocol.connection.TransferMetadata.qrVerifiedSender])
+     * was accepted without a prompt.
+     */
+    private val onQrAutoAccepted: () -> Unit = {},
 ) {
     private val idForConnection: MutableMap<InboundConnection, Long> = HashMap()
     private val idLock = Any()
@@ -194,6 +201,7 @@ public class ConsentCoordinator(
         // first post-consent state only; repeating it wrote a noop
         // diagnostic line per chunk (#304).
         var dismissed = false
+        var autoAccepted = false
 
         // StateFlow already deduplicates equal consecutive emissions —
         // we just need a `takeWhile` that closes the loop after a
@@ -204,7 +212,18 @@ public class ConsentCoordinator(
             .collect { state ->
                 when (state) {
                     is InboundConnectionState.WaitingForUserConsent -> {
-                        if (!posted) {
+                        if (state.metadata.qrVerifiedSender) {
+                            // Stock Quick Share accepts a QR-verified sender
+                            // without asking: the user chose this sender by
+                            // scanning its code.
+                            if (!autoAccepted) {
+                                autoAccepted = true
+                                diagnostic("consent: auto-accepting QR-verified sender id=$connectionId")
+                                consentSubmitter(connection)(true)
+                                onQrAutoAccepted()
+                                showAutoAcceptedTransfer(connection, connectionId, state.metadata)
+                            }
+                        } else if (!posted) {
                             posted = true
                             val entry = entryFor(connection, state.metadata)
                             registry.register(connectionId, entry)
@@ -241,8 +260,37 @@ public class ConsentCoordinator(
                 synchronized(idLock) {
                     idForConnection.remove(completion.connection)
                 } ?: return@collect
-            registry.unregister(connectionId)
+            // An auto-accepted entry outlives its connection so the modal
+            // can still bind to it and show the result; see
+            // showAutoAcceptedTransfer.
+            if (registry.lookup(connectionId)?.preAccepted != true) {
+                registry.unregister(connectionId)
+            }
             dismissConsentSurface(connectionId)
+        }
+    }
+
+    /**
+     * After an auto-accept, opens the receive modal on its progress panel
+     * so the user still sees the transfer run and finish. Only while the
+     * app is in the foreground (the scan screen is usually still up);
+     * otherwise the progress notification is the only surface.
+     *
+     * The entry stays registered for [PRE_ACCEPTED_ENTRY_TTL_MILLIS]
+     * because a small transfer can finish before the modal binds to it.
+     */
+    private fun showAutoAcceptedTransfer(
+        connection: InboundConnection,
+        connectionId: Long,
+        metadata: TransferMetadata,
+    ) {
+        if (!appForegroundState.isForeground) return
+        val entry = entryFor(connection, metadata, preAccepted = true)
+        registry.register(connectionId, entry)
+        sink.launchModal(connectionId, entry)
+        scope.launch {
+            delay(PRE_ACCEPTED_ENTRY_TTL_MILLIS)
+            registry.unregister(connectionId)
         }
     }
 
@@ -362,6 +410,7 @@ public class ConsentCoordinator(
     private fun entryFor(
         connection: InboundConnection,
         metadata: TransferMetadata,
+        preAccepted: Boolean = false,
     ): ConsentRegistry.Entry =
         ConsentRegistry.Entry(
             connection = connection,
@@ -371,7 +420,13 @@ public class ConsentCoordinator(
             totalSize = metadata.totalSize,
             items = metadata.items,
             submitConsent = consentSubmitter(connection),
+            preAccepted = preAccepted,
         )
+
+    private companion object {
+        /** How long an auto-accepted entry stays available to the receive modal. */
+        const val PRE_ACCEPTED_ENTRY_TTL_MILLIS: Long = 60_000L
+    }
 
     /**
      * Side-effect surface for the coordinator. Production wires this

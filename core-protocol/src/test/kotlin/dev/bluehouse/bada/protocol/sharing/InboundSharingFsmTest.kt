@@ -222,15 +222,39 @@ class InboundSharingFsmTest {
         // Now in ReceivingPayloads.
 
         // Sending a stray frame in ReceivingPayloads should be flagged.
-        val effects =
-            fsm.onEvent(
-                SharingFsmEvent.FrameReceived(
-                    SharingFrames.connectionResponse(ConnectionResponseStatus.ACCEPT),
-                ),
-            )
+        val effects = fsm.onEvent(SharingFsmEvent.FrameReceived(SharingFrames.pairedKeyResult()))
         assertThat(effects).hasSize(1)
         assertThat(effects[0]).isInstanceOf(SharingFsmEffect.ProtocolError::class.java)
         assertThat(fsm.state).isEqualTo(InboundSharingState.Disconnected)
+    }
+
+    @Test
+    fun `sender RESPONSE ACCEPT after our accept is ignored`() {
+        // A stock GMS QR sender sends its own RESPONSE ACCEPT; when the
+        // receiver auto-accepts a QR-verified sender, ours goes out first.
+        val fsm = driveToWaitingForUserConsent()
+        fsm.onEvent(SharingFsmEvent.UserConsent(accept = true))
+
+        val effects =
+            fsm.onEvent(
+                SharingFsmEvent.FrameReceived(SharingFrames.connectionResponse(ConnectionResponseStatus.ACCEPT)),
+            )
+
+        assertThat(effects).isEmpty()
+        assertThat(fsm.state).isEqualTo(InboundSharingState.ReceivingPayloads)
+    }
+
+    @Test
+    fun `sender RESPONSE REJECT after our accept cancels`() {
+        val fsm = driveToWaitingForUserConsent()
+        fsm.onEvent(SharingFsmEvent.UserConsent(accept = true))
+
+        val effects =
+            fsm.onEvent(
+                SharingFsmEvent.FrameReceived(SharingFrames.connectionResponse(ConnectionResponseStatus.REJECT)),
+            )
+
+        assertThat(effects).contains(SharingFsmEffect.Cancelled)
     }
 
     @Test

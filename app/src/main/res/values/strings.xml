@@ -548,6 +548,8 @@
     <string name="consent_state_completed">Transfer complete</string>
     <string name="consent_state_completed_one">1 file received</string>
     <string name="consent_state_completed_many">%1$d files received</string>
+    <string name="consent_state_copy_text">Copy</string>
+    <string name="consent_state_text_copied">Copied to clipboard</string>
     <string name="consent_state_failed">Transfer failed</string>
     <string name="consent_state_cancelled">Transfer cancelled</string>
     <string name="consent_state_view_image">View image</string>
@@ -563,6 +565,7 @@
     -->
     <string name="consent_state_waiting_title">Ready to receive</string>
     <string name="consent_state_waiting_body">Waiting for a nearby device to share…</string>
+    <string name="consent_state_qr_connecting">Connecting to sending device…</string>
 
     <!--
       Integer percentage label rendered in the centre of the circular
@@ -651,4 +654,15 @@
     <string name="settings_theme_material_expressive_description">Google\'s expressive Material design: vibrant colors, buttons that change shape, and spring motion.</string>
     <string name="settings_wallpaper_colors_title">Wallpaper colors</string>
     <string name="settings_wallpaper_colors_subtitle">Match the app\'s colors to your wallpaper.</string>
+
+    <!-- Receiver-side QR scanner (ScanQrActivity, #20). -->
+    <string name="menu_scan_qr">Scan QR code</string>
+    <string name="scan_qr_title">Scan QR code</string>
+    <string name="scan_qr_hint">Point your camera at the Quick Share QR code on the sending device.</string>
+    <string name="scan_qr_not_quick_share">That isn\'t a Quick Share QR code. Point the camera at the code on the sending device.</string>
+    <string name="scan_qr_link_body">Receive files from the device showing this QR code?</string>
+    <string name="scan_qr_receive">Receive</string>
+    <string name="scan_qr_camera_denied">Bada needs camera access to scan the code. Allow it in the app\'s settings, or open the code\'s link with Bada.</string>
+    <string name="scan_qr_camera_error">The camera could not start.</string>
+    <string name="scan_qr_master_off">Bada is off. Turn it on in Settings to receive files.</string>
 </resources>

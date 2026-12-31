@@ -83,6 +83,9 @@ import kotlinx.coroutines.launch
  *   `securegcm::UKey2Handshake::ParseHandshakeMessage` on the incoming
  *   `client_finished` from the same IP. See
  *   [OutboundSessionActiveHolder] for the full rationale.
+ * @param bleHeld while `true`, only mDNS is published and a running BLE
+ *   advertise is stopped; BLE starts once it turns `false`. Used by a QR
+ *   receive session on a shared network, see [QrReceiveSession.bleHeld].
  * @param debounceIdleMillis time after the last "should publish" signal
  *   before the gate unpublishes the advertisement. 30 s by default per
  *   issue #34.
@@ -124,6 +127,7 @@ public class MdnsAdvertisementGate(
     private val alwaysVisibleOverride: StateFlow<Boolean>,
     private val qrSessionActive: StateFlow<Boolean>,
     private val outboundSessionActive: StateFlow<Boolean> = MutableStateFlow(false),
+    private val bleHeld: StateFlow<Boolean> = MutableStateFlow(false),
     private val debounceIdleMillis: Long = DEFAULT_DEBOUNCE_IDLE_MILLIS,
     private val publishRetryDelayMillis: Long = DEFAULT_PUBLISH_RETRY_DELAY_MILLIS,
     /**
@@ -238,6 +242,9 @@ public class MdnsAdvertisementGate(
                 launch {
                     outboundSessionActive.collect { apply(currentDecision(), scope) }
                 }
+                launch {
+                    bleHeld.collect { apply(currentDecision(), scope) }
+                }
             }
     }
 
@@ -323,7 +330,7 @@ public class MdnsAdvertisementGate(
             // vivo builds stall inside NsdManager registration; the
             // receiver still needs to be BLE connectible while that
             // platform callback is pending.
-            startBleSafely(decision)
+            if (bleHeld.value) stopBleSafely(reason = "held until mDNS is up") else startBleSafely(decision)
             attemptPublishLocked(decision, scope)
             return
         }

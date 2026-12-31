@@ -446,4 +446,18 @@
     <string name="settings_theme_material_expressive_description">鮮やかな色、形が変わるボタン、スプリングモーションを使う Google の Material デザインです。</string>
     <string name="settings_wallpaper_colors_title">壁紙の色</string>
     <string name="settings_wallpaper_colors_subtitle">アプリの色を壁紙に合わせます。</string>
+
+    <!-- Receive by scanning a QR code. -->
+    <string name="consent_state_copy_text">コピー</string>
+    <string name="consent_state_text_copied">クリップボードにコピーしました</string>
+    <string name="consent_state_qr_connecting">送信側の端末に接続しています…</string>
+    <string name="menu_scan_qr">QR コードをスキャン</string>
+    <string name="scan_qr_title">QR コードをスキャン</string>
+    <string name="scan_qr_hint">送信側の端末に表示されている Quick Share の QR コードにカメラを向けてください。</string>
+    <string name="scan_qr_not_quick_share">Quick Share の QR コードではありません。送信側の端末に表示されているコードにカメラを向けてください。</string>
+    <string name="scan_qr_link_body">この QR コードを表示している端末からファイルを受け取りますか？</string>
+    <string name="scan_qr_receive">受信</string>
+    <string name="scan_qr_camera_denied">コードをスキャンするにはカメラへのアクセスが必要です。アプリの設定で許可するか、コードのリンクを Bada で開いてください。</string>
+    <string name="scan_qr_camera_error">カメラを起動できませんでした。</string>
+    <string name="scan_qr_master_off">Bada はオフになっています。ファイルを受け取るには設定でオンにしてください。</string>
 </resources>

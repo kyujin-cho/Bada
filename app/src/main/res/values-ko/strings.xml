@@ -462,4 +462,18 @@
     <string name="settings_theme_material_expressive_description">선명한 색, 모양이 바뀌는 버튼, 스프링 모션을 쓰는 Google의 Material 디자인입니다.</string>
     <string name="settings_wallpaper_colors_title">배경화면 색상</string>
     <string name="settings_wallpaper_colors_subtitle">앱 색상을 배경화면에 맞춥니다.</string>
+
+    <!-- Receive by scanning a QR code. -->
+    <string name="consent_state_copy_text">복사</string>
+    <string name="consent_state_text_copied">클립보드에 복사되었습니다</string>
+    <string name="consent_state_qr_connecting">보내는 기기에 연결하는 중…</string>
+    <string name="menu_scan_qr">QR 코드 스캔</string>
+    <string name="scan_qr_title">QR 코드 스캔</string>
+    <string name="scan_qr_hint">보내는 기기에 표시된 Quick Share QR 코드에 카메라를 맞춰 주세요.</string>
+    <string name="scan_qr_not_quick_share">Quick Share QR 코드가 아닙니다. 보내는 기기에 표시된 코드에 카메라를 맞춰 주세요.</string>
+    <string name="scan_qr_link_body">이 QR 코드를 표시하는 기기에서 파일을 받을까요?</string>
+    <string name="scan_qr_receive">받기</string>
+    <string name="scan_qr_camera_denied">코드를 스캔하려면 카메라 접근 권한이 필요합니다. 앱 설정에서 허용하거나 코드의 링크를 Bada로 여세요.</string>
+    <string name="scan_qr_camera_error">카메라를 시작할 수 없습니다.</string>
+    <string name="scan_qr_master_off">Bada가 꺼져 있습니다. 파일을 받으려면 설정에서 켜세요.</string>
 </resources>

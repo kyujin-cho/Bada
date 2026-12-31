@@ -11,6 +11,7 @@ import com.google.common.truth.Truth.assertThat
 import dev.bluehouse.bada.protocol.connection.CancelCause
 import dev.bluehouse.bada.protocol.connection.InboundConnection
 import dev.bluehouse.bada.protocol.connection.InboundConnectionState
+import dev.bluehouse.bada.protocol.connection.InboundResult
 import dev.bluehouse.bada.protocol.connection.TransferItem
 import dev.bluehouse.bada.protocol.connection.TransferMetadata
 import dev.bluehouse.bada.protocol.connection.TransferProgress
@@ -82,6 +83,71 @@ class ConsentCoordinatorTest {
             assertThat(post.entry.pin).isEqualTo("1234")
             assertThat(post.entry.itemCount).isEqualTo(1)
             assertThat(harness.registry.lookup(100L)).isNotNull()
+
+            harness.close()
+        }
+
+    @Test
+    fun `accepts a QR-verified sender without posting a prompt`() =
+        runTest {
+            val recorded = mutableListOf<Boolean>()
+            var autoAccepted = 0
+            val harness =
+                harness(
+                    consentSubmitter = { _ -> { accepted -> recorded += accepted } },
+                    onQrAutoAccepted = { autoAccepted++ },
+                )
+            harness.start()
+            val connection = harness.newConnection()
+            harness.activeConnections.tryEmit(connection)
+            advanceUntilIdle()
+
+            harness.transitionTo(
+                connection,
+                InboundConnectionState.WaitingForUserConsent(sampleMetadata().copy(qrVerifiedSender = true)),
+            )
+            advanceUntilIdle()
+
+            assertThat(recorded).containsExactly(true)
+            assertThat(autoAccepted).isEqualTo(1)
+            assertThat(harness.sink.posted).isEmpty()
+
+            harness.close()
+        }
+
+    @Test
+    fun `an auto-accepted QR transfer opens the modal and keeps its entry after the result`() =
+        runTest {
+            val harness =
+                harness(
+                    idProvider = { 21L },
+                    consentSubmitter = { _ -> { _ -> } },
+                    initialForeground = true,
+                )
+            harness.start()
+            val connection = harness.newConnection()
+            harness.activeConnections.tryEmit(connection)
+            advanceUntilIdle()
+
+            harness.transitionTo(
+                connection,
+                InboundConnectionState.WaitingForUserConsent(sampleMetadata().copy(qrVerifiedSender = true)),
+            )
+            advanceUntilIdle()
+
+            val launch = harness.sink.modalLaunches.single()
+            assertThat(launch.connectionId).isEqualTo(21L)
+            assertThat(launch.entry.preAccepted).isTrue()
+            assertThat(harness.sink.posted).isEmpty()
+
+            // A small transfer can finish before the modal binds; the entry
+            // must still be there for it to show the result.
+            harness.results.tryEmit(
+                InboundConnectionCompletion(21L, connection, InboundResult.Completed(emptyList())),
+            )
+            advanceUntilIdle()
+
+            assertThat(harness.registry.lookup(21L)?.preAccepted).isTrue()
 
             harness.close()
         }
@@ -540,7 +606,8 @@ class ConsentCoordinatorTest {
         idProvider: () -> Long = AtomicLong(1)::getAndIncrement,
         consentSubmitter: (InboundConnection) -> ((Boolean) -> Unit) = { conn -> conn::submitUserConsent },
         initialForeground: Boolean = false,
-    ): Harness = Harness(idProvider, consentSubmitter, initialForeground)
+        onQrAutoAccepted: () -> Unit = {},
+    ): Harness = Harness(idProvider, consentSubmitter, initialForeground, onQrAutoAccepted)
 
     /**
      * Per-test fixture wiring up the coordinator against in-memory
@@ -552,6 +619,7 @@ class ConsentCoordinatorTest {
         idProvider: () -> Long,
         consentSubmitter: (InboundConnection) -> ((Boolean) -> Unit),
         initialForeground: Boolean,
+        onQrAutoAccepted: () -> Unit,
     ) {
         val activeConnections: MutableSharedFlow<InboundConnection> =
             MutableSharedFlow(extraBufferCapacity = 8)
@@ -577,6 +645,7 @@ class ConsentCoordinatorTest {
                 stateExtractor = { conn -> stateFor(conn) },
                 consentSubmitter = consentSubmitter,
                 diagnostic = { line -> diagnostics += line },
+                onQrAutoAccepted = onQrAutoAccepted,
             )
 
         fun start() {
