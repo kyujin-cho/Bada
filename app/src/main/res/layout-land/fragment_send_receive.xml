@@ -160,18 +160,13 @@
                 android:orientation="vertical"
                 android:paddingBottom="24dp">
 
-                <Button
-                    android:id="@+id/main_always_visible_button"
-                    style="?attr/badaVisibilityToggleStyle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/main_always_visible_off_title" />
+                <include layout="@layout/include_receive_mode" />
 
                 <TextView
                     android:id="@+id/main_always_visible_caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="14dp"
                     android:gravity="center"
                     android:text="@string/main_always_visible_caption_off"
                     android:textAppearance="?android:attr/textAppearanceSmall"

@@ -67,6 +67,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -190,6 +191,22 @@ public class ReceiverForegroundService : Service() {
     /** Visibility-override state captured when a fresh wake window opened. */
     private var nfcWakePriorOverride: Boolean = false
 
+    /** Stops the receiver in [ReceiveMode.WHILE_OPEN] once no Bada screen is visible (#348). */
+    private val whileOpenStop: WhileOpenStopController by lazy {
+        WhileOpenStopController(
+            service = this,
+            scope = serviceScope,
+            foregroundState = ::obtainAppForegroundState,
+            liveConnections = { liveInboundConnections.get() },
+            nfcWakeWindowOpen = { nfcWakeJob?.isActive == true },
+            runOnMainThread = ::runOnMainThread,
+            stopReceiver = ::stopReceiverAndExit,
+        )
+    }
+
+    /** Inbound connections that have not reached a terminal state yet. */
+    private val liveInboundConnections: AtomicInteger = AtomicInteger(0)
+
     /**
      * Window of the active QR-code receive session ([ACTION_QR_RECEIVE]).
      * Cancelled/replaced on each new scan; on expiry it ends the session.
@@ -249,13 +266,45 @@ public class ReceiverForegroundService : Service() {
         // START_STICKY restart or a stale PendingIntent can still land here.
         // Stopping before startForeground is allowed inside the grace period
         // and leaves no notification behind.
-        val masterOff = !ReceiverMasterSwitch.isEnabled(this)
-        if (intent?.action == ACTION_STOP || masterOff) {
+        val mode = ReceiverMasterSwitch.mode(this)
+        val masterOff = mode == ReceiveMode.OFF
+        // "While open" (#348): the system restarting the service with no
+        // Bada screen showing must not bring the receiver back either.
+        val restartRefused =
+            WhileOpenStopPolicy.refusesStart(
+                mode = mode,
+                isForeground = obtainAppForegroundState().isForeground,
+                isSystemRestart = intent == null,
+            )
+        // The countdown's backup alarm arriving after the receiver is gone
+        // must not bring the service back.
+        val staleCheck = intent?.action == WhileOpenStopController.ACTION_CHECK && session == null
+        val refused = masterOff || restartRefused || staleCheck
+        if (intent?.action == ACTION_STOP || refused) {
             if (masterOff) DiagnosticLog.w(NFC_WAKE_TAG, "receiver master switch is off; refusing to start")
+            if (restartRefused) {
+                DiagnosticLog.w(
+                    WHILE_OPEN_TAG,
+                    "while-open: no screen visible; refusing system restart",
+                )
+            }
             stopReceiverAndExit()
             return START_NOT_STICKY
         }
+        // Backup alarm of the "while open" countdown (#348): a plain
+        // startService, so it is answered without startForeground.
+        if (intent?.action ==
+            WhileOpenStopController.ACTION_CHECK
+        ) {
+            whileOpenStop.evaluate()
+        } else {
+            bringUpReceiver(intent)
+        }
+        return START_STICKY
+    }
 
+    /** Everything a start request does once it has been let through. */
+    private fun bringUpReceiver(intent: Intent?) {
         // Promote to the foreground BEFORE doing any setup work. Android
         // 14+ enforces that startForeground happens within
         // FOREGROUND_SERVICE_GRACE_PERIOD_MS of startForegroundService;
@@ -336,7 +385,16 @@ public class ReceiverForegroundService : Service() {
 
         if (qrStarted) armQrReceiveWindow()
 
-        return START_STICKY
+        // The mode's visibility lives in the preferences; the override holder
+        // is per process, so every start brings it back (#348). Never
+        // cleared here: the tile and the NFC wake raise it for a while.
+        if (ReceiverMasterSwitch.mode(this).keepsVisible) MdnsVisibilityOverrideHolder.setAlwaysVisible(true)
+
+        // "While open" (#348): a start with no Bada screen showing (tile,
+        // NFC tap) begins the countdown right away; a screen coming up
+        // cancels it through the foreground listener.
+        whileOpenStop.watchForeground()
+        whileOpenStop.reschedule()
     }
 
     /**
@@ -405,6 +463,10 @@ public class ReceiverForegroundService : Service() {
                     MdnsVisibilityOverrideHolder.setAlwaysVisible(false)
                     DiagnosticLog.w(NFC_WAKE_TAG, "nfc-wake: window expired -> visibility restored")
                 }
+                // The window held the "while open" stop back (#348); start
+                // its countdown now. Launched apart from this job so the
+                // check does not see the window as still open.
+                serviceScope.launch { runOnMainThread { whileOpenStop.reschedule() } }
             }
     }
 
@@ -864,6 +926,14 @@ public class ReceiverForegroundService : Service() {
                 val accepted = "accepted ref=$ref"
                 DiagnosticLog.e(INBOUND_DIAG_TAG, accepted)
                 appendInboundLog(accepted)
+                // Count the connection as live until it ends, so "while
+                // open" never stops the receiver under a transfer (#348).
+                liveInboundConnections.incrementAndGet()
+                serviceScope.launch {
+                    conn.state.first { it.endsConnection() }
+                    liveInboundConnections.decrementAndGet()
+                    runOnMainThread { whileOpenStop.reschedule() }
+                }
                 serviceScope.launch {
                     // Receiving is republished per payload chunk; log a sample (#304).
                     val throttle = InboundStateLogThrottle()
@@ -1188,6 +1258,8 @@ public class ReceiverForegroundService : Service() {
             }
         }
         processLifecycleObserver = null
+        whileOpenStop.clear()
+        liveInboundConnections.set(0)
 
         // Stop the BLE scanner before cancelling the scope so the
         // platform `stopScan` actually runs synchronously; otherwise
@@ -1277,6 +1349,7 @@ public class ReceiverForegroundService : Service() {
 
         /** Logcat tag for cold NFC / tile wake lifecycle lines. */
         private const val NFC_WAKE_TAG: String = "BadaNfcWake"
+        private const val WHILE_OPEN_TAG: String = "BadaWhileOpen"
 
         /**
          * How long a cold NFC / tile wake keeps the receiver forcibly visible/

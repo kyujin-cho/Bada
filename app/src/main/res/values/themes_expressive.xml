@@ -159,8 +159,10 @@
         <item name="badaCardBackground">@drawable/m3e_card_background</item>
         <item name="badaFieldBackground">@drawable/m3e_field_background</item>
         <item name="badaInputBackground">@drawable/m3e_input_background</item>
-        <item name="badaMasterOnBackground">@drawable/m3e_master_on_background</item>
-        <item name="badaMasterOffBackground">@drawable/m3e_master_off_background</item>
+        <item name="badaReceiveModeTrackBackground">@drawable/m3e_receive_mode_track</item>
+        <item name="badaReceiveModeSegmentBackground">@drawable/m3e_receive_mode_segment</item>
+        <item name="badaReceiveModeIndicator">@drawable/m3e_receive_mode_indicator</item>
+        <item name="badaReceiveModeOnTextColor">?attr/colorOnPrimaryContainer</item>
         <item name="badaSheetBackground">@drawable/m3e_sheet_background</item>
         <item name="badaHeroCardBackground">@drawable/m3e_hero_card_background</item>
         <item name="badaPinBackground">@drawable/m3e_pin_background</item>
@@ -177,7 +179,6 @@
         <item name="badaPrimaryButtonStyle">@style/Widget.Bada.Expressive.Button.Filled</item>
         <item name="badaOutlineButtonStyle">@style/Widget.Bada.Expressive.Button.Outlined</item>
         <item name="badaBannerButtonStyle">@style/Widget.Bada.Expressive.Button.Filled</item>
-        <item name="badaVisibilityToggleStyle">@style/Widget.Bada.Expressive.Button.VisibilityToggle</item>
         <item name="badaBottomNavStyle">@style/Widget.Bada.Expressive.BottomNav</item>
         <item name="badaNavPillStyle">@style/Widget.Bada.Expressive.NavPill</item>
         <item name="badaToolbarThemeOverlay">@style/ThemeOverlay.Bada.Expressive.Toolbar</item>

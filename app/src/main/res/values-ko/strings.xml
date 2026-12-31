@@ -114,9 +114,7 @@
          to the more user-intent-aligned "받을 준비 완료" ("ready to
          receive"); the caption underneath spells out the implication
          in plain prose. -->
-    <string name="main_always_visible_title">기기 항상 보이기</string>
     <string name="main_always_visible_subtitle">근처 송신기의 Bluetooth 신호 없이도 이 기기를 Wi-Fi에서 발견할 수 있도록 유지합니다. 절전을 위해 끄면 송신기가 스캔하는 동안에만 잠시 표시됩니다.</string>
-    <string name="main_always_visible_off_title">스캔 시 보이기</string>
     <string name="main_always_visible_caption_on">주변의 모든 사람이 나에게 파일을 공유할 수 있습니다.</string>
     <string name="main_always_visible_caption_off">근처에서 블루투스 스캐닝이 발생할 때에만 활성화됩니다.</string>
 
@@ -414,9 +412,14 @@
     <string name="nfc_tap_hce_service_description">Bada Quick Share 탭 공유</string>
     <string name="nfc_hce_service_description">Bada NFC 링크</string>
     <string name="nfc_namecard_hce_service_description">Bada 네임 카드</string>
-    <string name="settings_master_on">Bada 사용 중</string>
-    <string name="settings_master_off">Bada 사용 안 함</string>
-    <string name="main_master_off_caption">Bada가 꺼져 있습니다. 파일을 받으려면 설정에서 켜세요.</string>
+    <string name="main_receive_mode_label">파일 받기</string>
+    <string name="main_receive_mode_while_open">열려 있을 때</string>
+    <string name="main_receive_mode_on_scan">스캔 시</string>
+    <string name="main_receive_mode_always">항상</string>
+    <string name="main_receive_off_caption">근처 기기에 이 기기가 보이지 않으며 파일을 받지 않습니다.</string>
+    <string name="main_receive_mode_while_open_caption">Bada를 열어 둔 동안 누구나 파일을 공유할 수 있습니다.</string>
+    <string name="menu_receive_power_off">Bada 끄기</string>
+    <string name="menu_receive_power_on">Bada 켜기</string>
     <string name="settings_name_card_row_title">네임 카드</string>
     <string name="settings_name_card_row_subtitle">폰을 맞대어 공유할 연락처 카드를 설정합니다</string>
     <string name="name_card_activity_label">네임 카드</string>

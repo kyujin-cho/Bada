@@ -20,6 +20,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.Animatable
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Build
@@ -29,6 +30,8 @@ import android.util.Log
 import android.view.View
 import android.widget.Button
 import android.widget.ImageView
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
@@ -39,12 +42,13 @@ import androidx.fragment.app.Fragment
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.shape.MaterialShapes
 import dev.bluehouse.bada.R
 import dev.bluehouse.bada.migration.LegacyPackageDetectorAndroid
 import dev.bluehouse.bada.send.SendActivityInApp
 import dev.bluehouse.bada.service.receiver.MdnsVisibilityOverrideHolder
+import dev.bluehouse.bada.service.receiver.ReceiveMode
+import dev.bluehouse.bada.service.receiver.ReceiverForegroundService
 import dev.bluehouse.bada.service.receiver.ReceiverMasterSwitch
 import dev.bluehouse.bada.ui.theme.AppThemes
 import dev.bluehouse.bada.ui.theme.ExpressiveMotion
@@ -81,6 +85,9 @@ import kotlinx.coroutines.withContext
  * UX for it).
  */
 internal class SendReceiveFragment : Fragment(R.layout.fragment_send_receive) {
+    /** Set while [refreshReceiveMode] moves the selection, so only the user's picks are stored. */
+    private var renderingReceiveMode = false
+
     /**
      * Launcher for the multi-file system picker. Returns a `List<Uri>`
      * with read permissions for the calling process; the fragment
@@ -199,19 +206,7 @@ internal class SendReceiveFragment : Fragment(R.layout.fragment_send_receive) {
     ) {
         super.onViewCreated(view, savedInstanceState)
 
-        val visibilityButton = view.findViewById<Button>(R.id.main_always_visible_button)
-        val visibilityCaption = view.findViewById<TextView>(R.id.main_always_visible_caption)
-        // The pulse view lives at the activity level (so its drifting
-        // gradient blobs paint behind the toolbar, fragment, and
-        // bottom-nav as one continuous backdrop). Look it up via the
-        // host activity rather than the fragment's own view subtree.
-        val visibilityPulse = requireActivity().findViewById<VisibilityPulseView>(R.id.main_always_visible_pulse)
-        refreshVisibilityButton(visibilityButton, visibilityCaption, visibilityPulse)
-        visibilityButton.setOnClickListener {
-            val next = !MdnsVisibilityOverrideHolder.isActive
-            MdnsVisibilityOverrideHolder.setAlwaysVisible(next)
-            refreshVisibilityButton(visibilityButton, visibilityCaption, visibilityPulse)
-        }
+        wireReceiveMode(view)
 
         view.findViewById<Button>(R.id.main_send_files_button).setOnClickListener {
             launchOpenFilesPicker()
@@ -245,95 +240,101 @@ internal class SendReceiveFragment : Fragment(R.layout.fragment_send_receive) {
 
     override fun onStart() {
         super.onStart()
-        // Re-sync the visibility pill to the holder on every onStart —
-        // the override is process-wide and could have been changed by
-        // another activity (or, in the future, a quick-settings tile)
-        // while we were paused.
-        val v = view
-        if (v != null) {
-            val visibilityButton = v.findViewById<Button>(R.id.main_always_visible_button)
-            val visibilityCaption = v.findViewById<TextView>(R.id.main_always_visible_caption)
-            val visibilityPulse = requireActivity().findViewById<VisibilityPulseView>(R.id.main_always_visible_pulse)
-            refreshVisibilityButton(visibilityButton, visibilityCaption, visibilityPulse)
-        }
+        // The mode and the on/off state can change while this tab is
+        // stopped (the Quick Settings tile, the toolbar on another tab).
+        refreshReceiveMode()
         refreshLegacyWvmgBanner()
         ensurePhotoPreviews()
     }
 
     override fun onResume() {
         super.onResume()
-        // The Quick Settings tile can turn the master switch on while this
-        // tab sits behind the translucent receive sheet, which pauses the
-        // activity without stopping it. onStart alone would leave the
-        // "Bada is off" caption and the disabled button in place (#366).
-        val v = view ?: return
-        refreshVisibilityButton(
-            v.findViewById(R.id.main_always_visible_button),
-            v.findViewById(R.id.main_always_visible_caption),
-            requireActivity().findViewById(R.id.main_always_visible_pulse),
-        )
+        // The Quick Settings tile can turn Bada on while this tab sits
+        // behind the translucent receive sheet, which pauses the activity
+        // without stopping it. onStart alone would leave the "off" caption
+        // and the disabled control in place (#366).
+        refreshReceiveMode()
     }
 
     /**
-     * Repaint the always-visible pill to match the current
-     * [MdnsVisibilityOverrideHolder] state. ON gets the blue gradient
-     * background plus a white label that reads "Always visible"; OFF
-     * falls back to the global frosted button background plus the
-     * theme's default text color and the inverted "Visible on scan"
-     * label. Both states share the 24dp pill silhouette so the only
-     * thing that changes between taps is the surface and the label —
-     * the button's footprint stays put.
+     * Receive mode control (#348): While open / On scan / Always, in the
+     * slot the visibility pill used to take. A pick is stored in
+     * [ReceiverMasterSwitch] and sent to the receiver as a start request,
+     * which re-reads the mode; the visibility override follows the pick
+     * right away so the record is published or withdrawn without waiting.
      */
-    private fun refreshVisibilityButton(
-        button: Button,
-        caption: TextView,
-        pulse: VisibilityPulseView,
-    ) {
-        // Master switch (#239): nothing is advertised while Bada is off, so
-        // the visibility pill is inert and the caption says why.
-        val masterOn = ReceiverMasterSwitch.isEnabled(button.context)
-        button.isEnabled = masterOn
-        button.alpha = if (masterOn) 1f else DISABLED_PILL_ALPHA
-        val active = masterOn && MdnsVisibilityOverrideHolder.isActive
-        paintVisibilityButton(button, active)
-        button.setText(if (active) R.string.main_always_visible_title else R.string.main_always_visible_off_title)
+    private fun wireReceiveMode(view: View) {
+        val group = view.findViewById<RadioGroup>(R.id.main_receive_mode_group)
+        RECEIVE_MODE_BUTTONS.values.forEach { id ->
+            val segment = view.findViewById<RadioButton>(id)
+            segment.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> centerIconAndLabel(segment) }
+        }
+        group.setOnCheckedChangeListener { _, checkedId ->
+            val master = ReceiverMasterSwitch.from(requireContext())
+            val next = RECEIVE_MODE_BUTTONS.entries.firstOrNull { it.value == checkedId }?.key
+            if (renderingReceiveMode || next == null || next == master.mode()) return@setOnCheckedChangeListener
+            master.setMode(next)
+            MdnsVisibilityOverrideHolder.setAlwaysVisible(next.keepsVisible)
+            ReceiverForegroundService.start(requireContext())
+            refreshReceiveMode()
+            // The picked segment's icon plays its short animation once.
+            (
+                group
+                    .findViewById<RadioButton>(
+                        checkedId,
+                    )?.compoundDrawablesRelative
+                    ?.firstOrNull() as? Animatable
+            )?.start()
+        }
+        refreshReceiveMode()
+    }
+
+    /**
+     * Repaint the receive mode control, its caption and the ambient pulse
+     * from the stored state. Called by [MainActivity] too, after the
+     * toolbar's power action. While Bada is off the control keeps showing
+     * the mode it will come back to, disabled, and the caption says so.
+     */
+    fun refreshReceiveMode() {
+        val v = view ?: return
+        val group = v.findViewById<RadioGroup>(R.id.main_receive_mode_group)
+        val caption = v.findViewById<TextView>(R.id.main_always_visible_caption)
+        val pulse = requireActivity().findViewById<VisibilityPulseView>(R.id.main_always_visible_pulse)
+        val master = ReceiverMasterSwitch.from(requireContext())
+        val on = master.isEnabled()
+        // With Bada off, mode() reads OFF; the stored mode is what the
+        // segments keep showing.
+        val shown = master.modeWhenOn()
+        renderingReceiveMode = true
+        RECEIVE_MODE_BUTTONS[shown]?.let(group::check)
+        renderingReceiveMode = false
+        group.alpha = if (on) 1f else DISABLED_PILL_ALPHA
+        RECEIVE_MODE_BUTTONS.values.forEach { v.findViewById<View>(it).isEnabled = on }
         caption.setText(
             when {
-                !masterOn -> R.string.main_master_off_caption
-                active -> R.string.main_always_visible_caption_on
+                !on -> R.string.main_receive_off_caption
+                shown == ReceiveMode.WHILE_OPEN -> R.string.main_receive_mode_while_open_caption
+                shown == ReceiveMode.ALWAYS -> R.string.main_always_visible_caption_on
                 else -> R.string.main_always_visible_caption_off
             },
         )
-        // Soft "device is broadcasting" cue: animated, low-alpha
-        // concentric pulses around the pill while ON; idle while OFF.
-        if (active) pulse.startPulse() else pulse.stopPulse()
+        // Soft "device is broadcasting" cue while the record is published
+        // without waiting for a scan.
+        if (on && MdnsVisibilityOverrideHolder.isActive) pulse.startPulse() else pulse.stopPulse()
     }
 
     /**
-     * Paints the ON / OFF state of the visibility pill for the current
-     * theme. The Bada theme swaps the background drawable and label color.
-     * The Expressive theme inflates the pill as a checkable MaterialButton
-     * (badaVisibilityToggleStyle), which owns its background: the checked
-     * state picks the primary container colors and the M3 Expressive shape
-     * state list squares the corners, so the state change is a spring
-     * shape morph. Setting a background on it would break that.
+     * A RadioButton pins its start drawable to the edge and only centers
+     * the text. Pad the segment so the icon and the label sit together in
+     * the middle.
      */
-    private fun paintVisibilityButton(
-        button: Button,
-        active: Boolean,
-    ) {
-        if (button is MaterialButton && AppThemes.isExpressive(button.context)) {
-            button.isCheckable = true
-            button.isChecked = active
-            return
-        }
-        if (active) {
-            button.setBackgroundResource(R.drawable.btn_visibility_on_background)
-            button.setTextColor(AppThemes.color(button.context, R.attr.badaColorOnAccent))
-        } else {
-            button.setBackgroundResource(R.drawable.btn_frosted_background)
-            button.setTextColor(AppThemes.color(button.context, android.R.attr.textColorPrimary))
-        }
+    private fun centerIconAndLabel(segment: RadioButton) {
+        val icon = segment.compoundDrawablesRelative[0] ?: return
+        val content =
+            icon.intrinsicWidth + segment.compoundDrawablePadding + segment.paint.measureText(segment.text.toString())
+        val minPadding = (SEGMENT_MIN_PADDING_DP * resources.displayMetrics.density).toInt()
+        val side = ((segment.width - content) / 2).toInt().coerceAtLeast(minPadding)
+        if (segment.paddingStart != side) segment.setPaddingRelative(side, 0, minPadding, 0)
     }
 
     /**
@@ -888,6 +889,15 @@ internal class SendReceiveFragment : Fragment(R.layout.fragment_send_receive) {
     private companion object {
         /** Visibility pill alpha while the master switch is off (#239). */
         private const val DISABLED_PILL_ALPHA = 0.5f
+        private const val SEGMENT_MIN_PADDING_DP = 4
+
+        /** Segment of the receive mode control for each mode that receives. */
+        private val RECEIVE_MODE_BUTTONS: Map<ReceiveMode, Int> =
+            mapOf(
+                ReceiveMode.WHILE_OPEN to R.id.main_receive_mode_while_open,
+                ReceiveMode.ON_SCAN to R.id.main_receive_mode_on_scan,
+                ReceiveMode.ALWAYS to R.id.main_receive_mode_always,
+            )
         const val TAG = "BadaMain"
 
         // Polaroid preview tunables. The query limit is intentionally

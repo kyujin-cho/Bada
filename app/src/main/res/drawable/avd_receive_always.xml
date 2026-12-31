@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Picking "always": the signal fills up, one arc after another.
+  Rests on the same picture as ic_receive_always_24, so the icon looks the
+  same before and after the animation.
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/ic_receive_always_24">
+    <target android:name="arc1">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                    <objectAnimator
+                        android:duration="1"
+                        android:interpolator="@android:interpolator/linear"
+                        android:propertyName="strokeAlpha"
+                        android:valueFrom="0.2"
+                        android:valueTo="0.2"
+                        android:valueType="floatType" />
+                    <objectAnimator
+                        android:duration="180"
+                        android:interpolator="@android:interpolator/fast_out_slow_in"
+                        android:propertyName="strokeAlpha"
+                        android:valueFrom="0.2"
+                        android:valueTo="1"
+                        android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="arc2">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                    <objectAnimator
+                        android:duration="151"
+                        android:interpolator="@android:interpolator/linear"
+                        android:propertyName="strokeAlpha"
+                        android:valueFrom="0.2"
+                        android:valueTo="0.2"
+                        android:valueType="floatType" />
+                    <objectAnimator
+                        android:duration="180"
+                        android:interpolator="@android:interpolator/fast_out_slow_in"
+                        android:propertyName="strokeAlpha"
+                        android:valueFrom="0.2"
+                        android:valueTo="1"
+                        android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="arc3">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                    <objectAnimator
+                        android:duration="301"
+                        android:interpolator="@android:interpolator/linear"
+                        android:propertyName="strokeAlpha"
+                        android:valueFrom="0.2"
+                        android:valueTo="0.2"
+                        android:valueType="floatType" />
+                    <objectAnimator
+                        android:duration="180"
+                        android:interpolator="@android:interpolator/fast_out_slow_in"
+                        android:propertyName="strokeAlpha"
+                        android:valueFrom="0.2"
+                        android:valueTo="1"
+                        android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

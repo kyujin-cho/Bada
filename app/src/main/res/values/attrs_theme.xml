@@ -28,8 +28,10 @@
     <attr name="badaCardBackground" format="reference" />
     <attr name="badaFieldBackground" format="reference" />
     <attr name="badaInputBackground" format="reference" />
-    <attr name="badaMasterOnBackground" format="reference" />
-    <attr name="badaMasterOffBackground" format="reference" />
+    <attr name="badaReceiveModeTrackBackground" format="reference" />
+    <attr name="badaReceiveModeSegmentBackground" format="reference" />
+    <attr name="badaReceiveModeIndicator" format="reference" />
+    <attr name="badaReceiveModeOnTextColor" format="color|reference" />
     <attr name="badaSheetBackground" format="reference" />
     <attr name="badaHeroCardBackground" format="reference" />
     <attr name="badaPinBackground" format="reference" />
@@ -49,7 +51,6 @@
     <attr name="badaPrimaryButtonStyle" format="reference" />
     <attr name="badaOutlineButtonStyle" format="reference" />
     <attr name="badaBannerButtonStyle" format="reference" />
-    <attr name="badaVisibilityToggleStyle" format="reference" />
     <attr name="badaBottomNavStyle" format="reference" />
     <attr name="badaNavPillStyle" format="reference" />
     <attr name="badaToolbarThemeOverlay" format="reference" />

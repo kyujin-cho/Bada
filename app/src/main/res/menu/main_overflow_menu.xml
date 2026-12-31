@@ -14,8 +14,15 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <!-- Receive by scanning a sender's Quick Share QR code (#20). The one
-         toolbar action shown as an icon, so it is reachable in one tap. -->
+    <!-- Turns Bada's receive side off and on (#239, #348). Icon tint and title
+         follow the state; see MainActivity.onPrepareOptionsMenu. -->
+    <item
+        android:id="@+id/menu_receive_power"
+        android:icon="@drawable/ic_power_24"
+        android:title="@string/menu_receive_power_off"
+        app:showAsAction="always" />
+    <!-- Receive by scanning a sender's Quick Share QR code (#20). Shown as an
+         icon, so it is reachable in one tap. -->
     <item
         android:id="@+id/menu_scan_qr"
         android:icon="@drawable/ic_qr_code_scanner_24"

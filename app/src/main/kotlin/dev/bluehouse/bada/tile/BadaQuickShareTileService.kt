@@ -17,6 +17,7 @@ import dev.bluehouse.bada.R
 import dev.bluehouse.bada.consent.ConsentTrampolineActivity
 import dev.bluehouse.bada.onboarding.PermissionRequirements
 import dev.bluehouse.bada.service.receiver.MdnsVisibilityOverrideHolder
+import dev.bluehouse.bada.service.receiver.ReceiveMode
 import dev.bluehouse.bada.service.receiver.ReceiverForegroundService
 import dev.bluehouse.bada.service.receiver.ReceiverMasterSwitch
 import dev.bluehouse.bada.service.receiver.TileVisibilityElevationHolder
@@ -110,14 +111,20 @@ internal class BadaQuickShareTileService : TileService() {
         }
 
         // (a) Capture the prior visibility BEFORE touching anything.
-        val priorOverrideActive = MdnsVisibilityOverrideHolder.isActive
+        // The mode's own visibility counts as prior too (#348): the holder is
+        // per process and may not have been brought back yet, and closing
+        // the sheet must not lower what the mode asks for.
+        val priorOverrideActive = MdnsVisibilityOverrideHolder.isActive || master.mode().keepsVisible
 
         // (b) If below "visible" — or the master switch was off, which means
         // the receiver service was stopped — raise visibility (when needed)
         // AND start the service. The visibility bump lasts for the sheet;
         // the service itself stays up while the master switch is on.
+        // In the "while open" mode (#348) the receiver is stopped whenever no
+        // Bada screen is showing, so the tile has to start it as well.
+        val receiverMayBeStopped = !masterWasEnabled || master.mode() == ReceiveMode.WHILE_OPEN
         var startedService = false
-        if (!priorOverrideActive || !masterWasEnabled) {
+        if (!priorOverrideActive || receiverMayBeStopped) {
             if (!priorOverrideActive) {
                 MdnsVisibilityOverrideHolder.setAlwaysVisible(true)
             }

@@ -17,6 +17,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
@@ -255,6 +257,29 @@ class AppThemeInflationTest {
     }
 
     @Test
+    fun `the receive mode control has three single-choice segments under both themes`() {
+        listOf(R.style.Theme_Bada, R.style.Theme_Bada_Expressive).forEach { theme ->
+            val home = inflate(theme, R.layout.fragment_send_receive)
+            val group = home.findViewById<RadioGroup>(R.id.main_receive_mode_group)
+            val segments =
+                listOf(
+                    R.id.main_receive_mode_while_open,
+                    R.id.main_receive_mode_on_scan,
+                    R.id.main_receive_mode_always,
+                ).map { home.findViewById<RadioButton>(it) }
+            // Every segment is a direct child, or RadioGroup would not keep
+            // the three mutually exclusive.
+            segments.forEach { assertTrue(it.parent === group) }
+            segments.forEach { segment ->
+                group.check(segment.id)
+                assertEquals(listOf(segment), segments.filter { it.isChecked })
+                assertTrue(segment.isFocusable)
+                assertTrue("each segment shows an icon beside its label", segment.compoundDrawablesRelative[0] != null)
+            }
+        }
+    }
+
+    @Test
     fun `the Expressive theme inflates M3 buttons and switches`() {
         val settings = inflateSettings(R.style.Theme_Bada_Expressive)
         assertTrue(settings.findViewById<Button>(R.id.main_save_location_pick) is MaterialButton)
@@ -271,13 +296,7 @@ class AppThemeInflationTest {
             settings.findViewById<View>(R.id.main_advertised_name_input) is TextInputEditText,
         )
         assertTrue(settings.findViewById<SwitchCompat>(R.id.main_keep_screen_on_switch) is MaterialSwitch)
-        assertTrue(settings.findViewById<SwitchCompat>(R.id.settings_master_switch) is MaterialSwitch)
         assertTrue(settings.findViewById<SwitchCompat>(R.id.settings_wallpaper_colors_switch) is MaterialSwitch)
-
-        val home = inflate(R.style.Theme_Bada_Expressive, R.layout.fragment_send_receive)
-        val toggle = home.findViewById<Button>(R.id.main_always_visible_button)
-        assertTrue("visibility toggle should be a MaterialButton", toggle is MaterialButton)
-        assertTrue("visibility toggle should be checkable", (toggle as MaterialButton).isCheckable)
     }
 
     @Test

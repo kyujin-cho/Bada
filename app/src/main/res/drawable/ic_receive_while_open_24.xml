@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Receive mode "while open" (#348): a plain phone. Its outline is 12.5dp by 20dp, taller than the
+  radar and Wi-Fi icons on purpose: a narrow shape needs more height to carry the same visual area.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:name="phone"
+        android:pivotX="12"
+        android:pivotY="12">
+        <path
+            android:pathData="M9.2,2.1h5.6a3,3 0,0 1,3 3v13.8a3,3 0,0 1,-3 3h-5.6a3,3 0,0 1,-3 -3v-13.8a3,3 0,0 1,3 -3z"
+            android:strokeWidth="2"
+            android:strokeColor="#FF000000"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M10.6,18.1h2.8"
+            android:strokeWidth="2"
+            android:strokeColor="#FF000000"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
