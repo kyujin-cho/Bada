@@ -7,6 +7,7 @@ package dev.bluehouse.bada.protocol.qr
 
 import dev.bluehouse.bada.protocol.crypto.Hkdf
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -41,20 +42,63 @@ public object QrReceiverHandshake {
 
     private val AUTH_KEY_INFO: ByteArray = "authKey".toByteArray(StandardCharsets.US_ASCII)
 
+    private val RECEIVER_LABEL: ByteArray = "receiver".toByteArray(StandardCharsets.US_ASCII)
+    private val SENDER_LABEL: ByteArray = "sender".toByteArray(StandardCharsets.US_ASCII)
+
     /** Returns the 16-byte receiver handshake data for [ukey2AuthKey]. */
     public fun compute(
         keyData: QrKeyData,
         ukey2AuthKey: ByteArray,
+    ): ByteArray = tag(keyData.encode(), ukey2AuthKey)
+
+    /**
+     * Returns the 16-byte receiver handshake data for a scanned code of
+     * either kind. With a [QrScannedKey.Symmetric] key (a Samsung sender)
+     * GMS appends the role to the MAC input:
+     *
+     * ```
+     * data = HMAC-SHA256(macKey, authString || "receiver")[0, 16)
+     * ```
+     */
+    public fun compute(
+        key: QrScannedKey,
+        ukey2AuthKey: ByteArray,
+    ): ByteArray =
+        when (key) {
+            is QrScannedKey.PublicKey -> tag(key.keyMaterial(), ukey2AuthKey)
+            is QrScannedKey.Symmetric -> tag(key.keyMaterial(), ukey2AuthKey + RECEIVER_LABEL)
+        }
+
+    /**
+     * True when [senderData] is the handshake data a sender holding the
+     * same symmetric [key] presents for [ukey2AuthKey]:
+     *
+     * ```
+     * data = HMAC-SHA256(macKey, authString || "sender")[0, 16)
+     * ```
+     *
+     * A symmetric-key sender has no signature to give, so this MAC is its
+     * only proof that it showed the scanned code.
+     */
+    public fun verifySymmetricSender(
+        key: QrScannedKey.Symmetric,
+        ukey2AuthKey: ByteArray,
+        senderData: ByteArray,
+    ): Boolean = MessageDigest.isEqual(tag(key.keyMaterial(), ukey2AuthKey + SENDER_LABEL), senderData)
+
+    private fun tag(
+        ikm: ByteArray,
+        message: ByteArray,
     ): ByteArray {
         val macKey =
             Hkdf.derive(
-                ikm = keyData.encode(),
+                ikm = ikm,
                 salt = ByteArray(0),
                 info = AUTH_KEY_INFO,
                 length = TAG_LEN,
             )
         val mac = Mac.getInstance(MAC_ALGORITHM)
         mac.init(SecretKeySpec(macKey, MAC_ALGORITHM))
-        return mac.doFinal(ukey2AuthKey).copyOf(TAG_LEN)
+        return mac.doFinal(message).copyOf(TAG_LEN)
     }
 }

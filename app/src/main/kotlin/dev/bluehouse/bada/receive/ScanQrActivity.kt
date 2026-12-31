@@ -25,7 +25,7 @@ import androidx.core.content.ContextCompat
 import dev.bluehouse.bada.R
 import dev.bluehouse.bada.consent.ConsentTrampolineActivity
 import dev.bluehouse.bada.databinding.ActivityScanQrBinding
-import dev.bluehouse.bada.protocol.qr.QrUrl
+import dev.bluehouse.bada.protocol.qr.QrScannedKey
 import dev.bluehouse.bada.service.receiver.ReceiverForegroundService
 import dev.bluehouse.bada.service.receiver.ReceiverMasterSwitch
 import dev.bluehouse.bada.service.receiver.consent.ConsentIntents
@@ -41,6 +41,9 @@ import java.util.concurrent.Executors
  * the camera app opens the link in a browser, where it does nothing. This
  * screen scans the code with the camera (CameraX + ZXing, no Play services)
  * and also handles the link itself when another app opens it with Bada.
+ * A Galaxy's Quick Share shows a different link
+ * (`https://qr.quickshare.samsungcloud.com/<id>`); both kinds are accepted
+ * here, see [QrScannedKey].
  *
  * A valid code starts [ReceiverForegroundService.startQrReceive]: the
  * receiver advertises the code's token over mDNS and the sender connects on
@@ -74,7 +77,7 @@ internal class ScanQrActivity : AppCompatActivity() {
         }
 
         val link = intent?.dataString
-        if (link != null && QrUrl.parse(link) != null) {
+        if (link != null && QrScannedKey.parse(link) != null) {
             confirmLink(link)
         } else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             startCamera()
@@ -142,7 +145,7 @@ internal class ScanQrActivity : AppCompatActivity() {
 
     private fun onScanned(text: String) {
         if (sessionStarted || isFinishing) return
-        if (QrUrl.parse(text.trim()) == null) {
+        if (QrScannedKey.parse(text.trim()) == null) {
             showStatus(R.string.scan_qr_not_quick_share)
             return
         }

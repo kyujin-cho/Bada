@@ -38,6 +38,22 @@ public object QrHandshakeVerifier {
     private const val DER_INTEGER_TAG: Int = 0x02
 
     /**
+     * True when [senderData], the sender's `qr_code_handshake_data`,
+     * proves it showed the code [key] came from: an ECDSA signature for a
+     * Google public key, a MAC for a Samsung symmetric key. Never throws
+     * on bad peer data.
+     */
+    public fun verify(
+        key: QrScannedKey,
+        ukey2AuthKey: ByteArray,
+        senderData: ByteArray,
+    ): Boolean =
+        when (key) {
+            is QrScannedKey.PublicKey -> verify(key.keyData, ukey2AuthKey, senderData)
+            is QrScannedKey.Symmetric -> QrReceiverHandshake.verifySymmetricSender(key, ukey2AuthKey, senderData)
+        }
+
+    /**
      * True when [signature] (IEEE P1363 `R || S`) is a valid signature of
      * [ukey2AuthKey] under the public key in [keyData]. Never throws on bad
      * peer data.

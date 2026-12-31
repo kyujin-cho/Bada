@@ -11,7 +11,7 @@ import dev.bluehouse.bada.protocol.medium.Medium
 import dev.bluehouse.bada.protocol.medium.MediumRegistry
 import dev.bluehouse.bada.protocol.medium.probeNearbyMultiplexServerTransport
 import dev.bluehouse.bada.protocol.payload.FileDestinationFactory
-import dev.bluehouse.bada.protocol.qr.QrKeyData
+import dev.bluehouse.bada.protocol.qr.QrScannedKey
 import dev.bluehouse.bada.protocol.transport.ConnectedTransport
 import dev.bluehouse.bada.protocol.transport.EndOfFrameStream
 import dev.bluehouse.bada.protocol.transport.asConnectedTransport
@@ -140,7 +140,7 @@ public class TcpReceiverServer(
     private val preBoundSocket: ServerSocket? = null,
     private val logger: (String) -> Unit = {},
     /** Passed to every [InboundConnection]; see its `qrKeyProvider`. */
-    private val qrKeyProvider: () -> QrKeyData? = { null },
+    private val qrKeyProvider: () -> QrScannedKey? = { null },
 ) {
     /**
      * Per-connection [Mutex] table. A single Quick Share connection is

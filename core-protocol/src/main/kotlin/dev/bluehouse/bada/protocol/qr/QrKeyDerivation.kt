@@ -94,9 +94,17 @@ public object QrKeyDerivation {
      * sharing the PRK across two info strings is left for later if it ever
      * shows up in a profile; correctness and clarity win for now.
      */
-    public fun deriveKeys(keyData: QrKeyData): DerivedQrKeys {
-        val ikm = keyData.encode()
-        return DerivedQrKeys(
+    public fun deriveKeys(keyData: QrKeyData): DerivedQrKeys = deriveKeys(keyData.encode())
+
+    /**
+     * Derives both keys for a scanned code of either kind. A Samsung
+     * symmetric key runs through the same two derivations as a Google
+     * public key; only the key material differs.
+     */
+    public fun deriveKeys(key: QrScannedKey): DerivedQrKeys = deriveKeys(key.keyMaterial())
+
+    private fun deriveKeys(ikm: ByteArray): DerivedQrKeys =
+        DerivedQrKeys(
             advertisingToken =
                 Hkdf.derive(
                     ikm = ikm,
@@ -112,7 +120,6 @@ public object QrKeyDerivation {
                     length = DERIVED_KEY_LEN,
                 ),
         )
-    }
 }
 
 /**
