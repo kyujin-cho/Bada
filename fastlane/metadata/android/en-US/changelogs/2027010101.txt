@@ -1,0 +1,7 @@
+- Receive modes: choose While open, On scan, or Always on the home screen, and turn Bada off or on from the top bar.
+- Receive files by scanning the Quick Share QR code on a Pixel or Galaxy phone.
+- Russian translation.
+- New app icon.
+- The Quick Settings tile now starts receiving with one tap.
+- Fixed several failures in transfers between phones on different networks.
+- Fixed D-Pad and arrow-key navigation on the receive prompt and the send sheet.
