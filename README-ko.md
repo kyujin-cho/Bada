@@ -4,7 +4,7 @@
 
 Bada는 프로토콜 구현에 Google Play Services를 사용하지 않고 **Quick Share / Nearby Share** 기기와 파일을 주고받는 Android 앱입니다.
 
-기본 Android Quick Share, macOS의 NearDrop, Windows의 Quick Share와의 상호운용을 목표로 합니다. AirDrop, AWDL, iPhone 검색 및 Apple 측 상호운용은 지원 범위 밖입니다.
+기본적으로 Android Quick Share, macOS의 NearDrop, Windows의 Quick Share와의 상호운용을 목표로 하며, 다양한 디바이스들의 지원 능력 한계로 인해 AirDrop, AWDL, iPhone 검색 및 Apple 측 상호운용은 아직 검토하고 있지 않습니다.
 
 <img src="docs/assets/ko/home.png" alt="Bada 홈 화면" width="200">
 <img src="docs/assets/ko/send.png" alt="Bada 보내기 시트" width="200">
@@ -24,8 +24,6 @@ Bada는 프로토콜 구현에 Google Play Services를 사용하지 않고 **Qui
 - 한 번의 탭으로 수신을 시작할 수 있는 빠른 설정 타일을 포함합니다.
 - **설정** > **테마**에서 **Bada**와 **Material 3 Expressive**의 두 가지 테마를 제공합니다. Android 12 이상에서는 **배경화면 색상**으로 앱 색상을 배경화면에 맞출 수 있습니다.
 - 영어, 한국어, 일본어, 중국어 간체, 중국어 번체, 러시아어를 지원합니다.
-
-Bada는 아직 초기 단계의 프로젝트이며, 두 기기가 같은 Wi-Fi 네트워크에 연결된 경우와 그렇지 않은 경우 모두 파일 전송이 동작합니다.
 
 ## 설치
 
