@@ -35,6 +35,30 @@ class BleAdvertisementTest {
     }
 
     @Test
+    fun `GATT advertisement carries the regular endpoint body`() {
+        val info = endpointInfo("Galaxy")
+        val infoBytes = info.serialize()
+        val bytes =
+            BleAdvertisement.encodeGattAdvertisement(
+                endpointId = "RINE".toByteArray(Charsets.US_ASCII),
+                endpointInfo = info,
+            )
+
+        // Compared as bytes: BleServiceData.parse also accepts a fast body
+        // here, but stock Nearby does not.
+        assertThat(BleAdvertisement.parse(bytes)!!.data).isEqualTo(
+            byteArrayOf(0x23) +
+                NearbyServiceId.hashPrefix +
+                "RINE".toByteArray(Charsets.US_ASCII) +
+                infoBytes.size.toByte() +
+                infoBytes +
+                ByteArray(BleServiceData.BLUETOOTH_MAC_LEN) +
+                // No UWB address, not WebRTC-connectable.
+                byteArrayOf(0x00, 0x00),
+        )
+    }
+
+    @Test
     fun `GATT advertisement can point at the second socket profile`() {
         val info = endpointInfo("Galaxy")
         val bytes =
