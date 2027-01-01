@@ -95,7 +95,7 @@
     <string name="credit_thanks_compact">Chiyak (provided the dev token)</string>
     <!-- GitHub logins of people whose pull requests were merged, one per
          line, in order of first contribution. Add new contributors at the end. -->
-    <string name="credit_contributors_list" translatable="false">PeterDaveHello\nIvanChanPing\nmxshooter\nnyashastino</string>
+    <string name="credit_contributors_list" translatable="false">PeterDaveHello\nIvanChanPing\nmxshooter\nnyashastino\nI-Al-Istannen</string>
     <string name="credit_avatar_description">Contributor avatar</string>
 
     <!-- File-picker entry point on the Send/Receive tab. Opens
