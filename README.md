@@ -7,9 +7,9 @@ Share / Nearby Share** peers without using Google Play Services for the
 protocol implementation.
 
 Quick Share is bundled with Google Play Services, so it cannot be used on
-devices where the service is missing or restricted. With Bada, you can still
-send and receive files with nearby Galaxy, Pixel, and Windows PC peers on
-those devices.
+devices where the service is missing or restricted. Bada is an app developed
+with the goal of letting those devices send and receive files with nearby
+Galaxy, Pixel, and Windows PC peers.
 
 You need Bada when:
 
@@ -185,10 +185,6 @@ and its own update flow:
   releases; the system still shows its own confirm dialog, and the grant is
   opt-in.
 
-The manifest also declares NFC, contacts, and phone number permissions for a
-name card exchange that is still in development and hidden in the app. Bada
-does not ask for contacts or phone number access.
-
 The GitHub build also polls GitHub releases every 6 hours in the background to
 notify you of new versions; this can be turned off with the **Automatic update
 check** toggle in **Settings**. The F-Droid build gets its updates through
@@ -206,10 +202,11 @@ toggle on.
   Bada under **Settings** > **Background activity**.
 - If Samsung logs show `No handler registered`, check whether the sender or
   receiver UI is still progressing before treating it as a failure.
-- If installs stall on vivo / OriginOS / Funtouch OS, the vendor security
-  prompt may be waiting for manual approval.
 - If received files are missing, check the selected save folder and whether the
   transfer reached **Completed**.
+- Because of stricter Android security policies, installing apps distributed
+  through GitHub may have become more difficult. See each manufacturer's
+  announcements for details.
 
 ## Project Docs
 

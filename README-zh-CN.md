@@ -4,7 +4,7 @@
 
 Bada 是一款 Android 应用，无需依赖 Google Play Services 实现底层协议，即可与 **Quick Share / Nearby Share** 设备互相收发文件。
 
-Quick Share 包含在 Google Play Services 中，在缺少该服务或服务受限的设备上无法使用。使用 Bada 后，这类设备也可以与附近的 Galaxy、Pixel 和 Windows PC 收发文件。
+Quick Share 包含在 Google Play Services 中，在缺少该服务或服务受限的设备上无法使用。Bada 是为了让这类设备能够与附近的 Galaxy、Pixel 和 Windows PC 收发文件而开发的应用。
 
 以下情况需要使用 Bada：
 
@@ -125,8 +125,6 @@ Bada 仅请求与文件接收、设备发现、传输状态展示以及应用自
 - **全屏通知**（可选）：允许在收到传输请求时，在其他应用上方和锁屏界面直接弹出确认码。未授予时，提示将以普通通知形式送达。
 - **安装未知应用**（`REQUEST_INSTALL_PACKAGES`，仅限 GitHub 版本）：允许应用内自更新功能安装从 GitHub Releases 下载的新版 Bada APK；安装时系统仍会弹出确认对话框，且该权限由用户自主选择是否授予。
 
-应用清单中还声明了 NFC、通讯录和电话号码权限，用于仍在开发中且已在应用内隐藏的名片交换功能。Bada 不会请求访问通讯录或电话号码。
-
 GitHub 版本还会在后台每 6 小时轮询一次 GitHub Releases，以便在有新版本时提醒你；你可以在 **设置** 中关闭 **自动检查更新** 开关来停用此功能。F-Droid 版本通过 F-Droid 获取更新：它不会自行下载或安装 APK，不请求 `REQUEST_INSTALL_PACKAGES` 权限，且默认关闭 GitHub 更新检查，除非你手动开启该开关。
 
 ## 故障排查
@@ -135,8 +133,8 @@ GitHub 版本还会在后台每 6 小时轮询一次 GitHub Releases，以便在
 - 如果原生 Android 发送端看不到 Bada，请打开 Bada 并将 **接收文件** 设为 **始终**。
 - 如果熄屏后接收中断，请在 **设置** > **后台活动** 中关闭针对 Bada 的电池优化。
 - 如果三星设备日志中出现 `No handler registered`，请先确认发送端或接收端界面是否仍在继续推进，不要直接将其判定为失败。
-- 如果在 vivo / OriginOS / Funtouch OS 设备上安装卡住，可能是厂商安全弹窗正在等待手动确认。
 - 如果找不到已接收的文件，请检查所选的保存文件夹，并确认传输状态是否已变为 **已完成**。
+- 由于 Android 安全策略更加严格，安装通过 GitHub 分发的应用可能已变得更加困难。详情请参阅各厂商的公告。
 
 ## 项目文档
 
