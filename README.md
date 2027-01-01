@@ -1,31 +1,62 @@
 # Bada
 
+English | [한국어](README-ko.md) | [日本語](README-ja.md) | [简体中文](README-zh-CN.md) | [繁體中文](README-zh-TW.md)
+
 Bada is an Android app for sending and receiving files with **Quick
 Share / Nearby Share** peers without using Google Play Services for the
 protocol implementation.
 
-It targets interop with stock Android Quick Share, NearDrop on macOS, and
-Quick Share on Windows. AirDrop, AWDL, iPhone discovery, and Apple-side
-interop are out of scope.
+Quick Share is bundled with Google Play Services, so it cannot be used on
+devices where the service is missing or restricted. Bada is an app developed
+with the goal of letting those devices send and receive files with nearby
+Galaxy, Pixel, and Windows PC peers.
 
-<img src="docs/assets/send-ui.jpg" alt="Bada send UI screenshot" width="360">
-<img src="docs/assets/settings.jpg" alt="Bada settings UI screenshot" width="360">
+You need Bada when:
+
+- You use a device where Quick Share is missing or unavailable, such as a
+  Chinese-market smartphone from vivo, OPPO, Xiaomi, or Huawei.
+- You use a custom ROM without Google apps installed.
+- You want to send and receive files using Quick Share as it is, without the
+  other person needing to install a separate app.
+
+It primarily targets interop with Android Quick Share, NearDrop on macOS, and
+Quick Share on Windows; because of limits on what a wide range of devices can
+support, AirDrop, AWDL, iPhone discovery, and Apple-side interop are not being
+considered yet.
+
+<table>
+  <tr>
+    <td><img src="docs/assets/en/home.png" alt="Bada home screen"></td>
+    <td><img src="docs/assets/en/send.png" alt="Bada send sheet"></td>
+    <td><img src="docs/assets/en/accept.png" alt="Bada incoming transfer prompt"></td>
+    <td><img src="docs/assets/en/settings.png" alt="Bada settings"></td>
+  </tr>
+</table>
 
 ## What It Does
 
 - Receives files from nearby stock Quick Share senders over same-LAN shared
   Wi-Fi and Wi-Fi Direct paths, then saves them to Downloads or to a folder you
   choose in the app.
+- Offers three receive modes on the home screen under **Receive files**:
+  **While open**, **On scan**, and **Always**.
+- Receives files by scanning the Quick Share QR code that a Pixel or Galaxy
+  phone shows, using the **Scan QR code** icon in the top bar.
 - Sends files from Android's system share sheet to stock Quick Share peers over
   same-LAN shared Wi-Fi and Wi-Fi Direct paths.
+- Sends links and text shared from another app: a whole http(s) link is sent as
+  a URL the receiver can open, and anything else is sent as plain text.
 - Sends folders from the app's **Send folder** button while preserving the
   folder layout on the receiver.
 - Shows the same 4-digit confirmation PIN flow users expect from Quick Share.
-- Lets you choose the advertised Quick Share device name shown to senders.
-
-Bada is still an early project. Current builds support both same-LAN shared Wi-Fi mode and
-Wi-Fi Direct mode when sending files to or receiving files from stock Android
-Quick Share devices.
+- Lets you choose the device name shown to senders under **Advertised Quick
+  Share name**.
+- Includes a Quick Settings tile that starts receiving with one tap.
+- Provides two themes under **Settings** > **Theme**: **Bada** and **Material 3
+  Expressive**. On Android 12 and later, **Wallpaper colors** matches the app's
+  colors to the wallpaper.
+- Supports English, Korean, Japanese, Simplified Chinese, Traditional Chinese,
+  and Russian.
 
 ## Install
 
@@ -34,7 +65,7 @@ Bada supports Android 7.0 or newer (`minSdk = 24`).
 ### Download a pre-built APK
 
 End users can install the signed release APK from the
-[GitHub Releases page](https://github.com/kyujin-cho/LibreDrop/releases).
+[GitHub Releases page](https://github.com/kyujin-cho/Bada/releases).
 
 1. Open the latest release and download the `.apk` asset.
 2. If Android prompts for it, allow your browser or file manager to install
@@ -71,24 +102,41 @@ and `fdroid` (the build F-Droid compiles from source). Use
 ### Receive
 
 1. Open Bada and grant the requested permissions.
-2. Leave the receiver service running. The persistent notification shows the
-   Wi-Fi network Bada is receiving on.
-3. Use **Always visible** when you want other devices to see this phone even
-   when no sender pulse is active.
-4. Keep the default save location, or choose another folder from **Save
-   received files to**.
-5. When a sender starts a transfer, compare the PIN and tap **Accept**.
+2. Choose a mode under **Receive files** on the home screen:
+   - **While open**: everyone nearby can share with you while Bada is open.
+     Receiving stops a few seconds after you leave Bada, and a transfer that is
+     already running still finishes.
+   - **On scan**: Bada becomes visible only while a nearby device is scanning
+     over Bluetooth.
+   - **Always**: the phone stays visible on Wi-Fi even when no nearby device is
+     scanning.
+3. While the receiver runs, a persistent notification shows the Wi-Fi network
+   Bada is receiving on.
+4. When a sender starts a transfer, compare the PIN and tap **Accept**.
+   **Reject** declines it.
 
-Received files are written to the selected folder. The default is the system
-Downloads folder.
+Received files go to the system Downloads folder by default. Another folder can
+be chosen under **Settings** > **Save received files to**.
+
+The power icon in the top bar (**Turn Bada off**) stops receiving entirely.
+**Turn Bada on** brings it back.
+
+### Receive with a QR code
+
+1. On the sending Pixel or Galaxy phone, open Quick Share's QR code.
+2. In Bada, tap the **Scan QR code** icon in the top bar and point the camera
+   at the code.
 
 ### Send
 
-1. Share a file from any Android app and choose **Send via Quick Share**.
-2. Wait for a nearby peer row to appear.
-3. Tap the peer, compare the PIN, and complete the transfer.
+1. Share a file, link, or text from any Android app and choose **Send via Quick
+   Share**, or open Bada and tap **Send files**.
+2. Wait for a nearby device to appear, tap it, compare the PIN, and wait for
+   the other side to accept.
 
-To send a whole folder, open Bada and tap **Send folder**.
+**Send folder** in Bada sends a whole folder and keeps its layout on the
+receiver. **Show QR** on the send sheet shows a QR code and a link that the
+recipient can scan or open.
 
 ## Compatibility
 
@@ -112,8 +160,8 @@ Networking notes:
 
 ## Permissions
 
-Bada asks for permissions tied to receiving, discovery, and transfer
-visibility, plus one for its own update flow:
+Bada asks for permissions tied to receiving, discovery, transfer visibility,
+and its own update flow:
 
 - **Nearby Wi-Fi devices**: discovers and advertises Quick Share peers on the
   local network.
@@ -128,6 +176,10 @@ visibility, plus one for its own update flow:
   use physical location.
 - **Battery optimization exemption**: optional, but useful on OEM builds that
   aggressively stop background foreground services.
+- **Camera**: used only by the QR scanner. Optional.
+- **Full-screen notifications** (optional): lets an incoming transfer show its
+  PIN over other apps and on the lock screen. Without it the prompt arrives as
+  a notification.
 - **Install unknown apps** (`REQUEST_INSTALL_PACKAGES`, GitHub build only):
   lets the in-app self-update install a newer Bada APK downloaded from GitHub
   releases; the system still shows its own confirm dialog, and the grant is
@@ -135,8 +187,8 @@ visibility, plus one for its own update flow:
 
 The GitHub build also polls GitHub releases every 6 hours in the background to
 notify you of new versions; this can be turned off with the **Automatic update
-check** toggle in Settings. The F-Droid build gets its updates through F-Droid:
-it never downloads or installs an APK itself, does not request
+check** toggle in **Settings**. The F-Droid build gets its updates through
+F-Droid: it never downloads or installs an APK itself, does not request
 `REQUEST_INSTALL_PACKAGES`, and keeps the GitHub check off until you turn the
 toggle on.
 
@@ -144,20 +196,23 @@ toggle on.
 
 - If no peers appear, first put both devices on the same Wi-Fi network and
   disable guest/client isolation.
-- If a stock Android sender cannot see Bada, open Bada and enable
-  **Always visible**.
+- If a stock Android sender cannot see Bada, open Bada and set **Receive
+  files** to **Always**.
+- If receiving stops when the screen is off, turn off battery optimization for
+  Bada under **Settings** > **Background activity**.
 - If Samsung logs show `No handler registered`, check whether the sender or
   receiver UI is still progressing before treating it as a failure.
-- If installs stall on vivo / OriginOS / Funtouch OS, the vendor security
-  prompt may be waiting for manual approval.
 - If received files are missing, check the selected save folder and whether the
   transfer reached **Completed**.
+- Because of stricter Android security policies, installing apps distributed
+  through GitHub may have become more difficult. See each manufacturer's
+  announcements for details.
 
 ## Project Docs
 
-- [Architecture](docs/architecture.md): the contributor/protocol README that
-  used to live here, preserved verbatim.
+- [Architecture](docs/architecture.md): module map and protocol reading guide.
 - [Stock Android interop runbook](docs/testing/interop-stock-quick-share-android.md)
+- [QR receive interop runbook](docs/testing/interop-qr-receive.md)
 - [NearDrop macOS interop runbook](docs/testing/interop-neardrop-macos.md)
 - [Release builds](docs/release.md)
 - [Research notes](docs/research/)
