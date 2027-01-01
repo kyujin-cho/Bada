@@ -25,7 +25,8 @@ import org.junit.jupiter.api.Test
  *
  * Pinned behaviour:
  *  * `onStart` (app foregrounded)  → sink receives LOW_LATENCY.
- *  * `onStop`  (app backgrounded) → sink receives BALANCED.
+ *  * `onStop`  (app backgrounded) → sink receives BALANCED once the
+ *    downgrade delay has passed.
  *  * Repeated foreground/background transitions translate
  *    one-for-one to scan-mode change requests, in order.
  */
@@ -33,7 +34,8 @@ class AppLifecycleScanModeObserverTest {
     @Test
     fun `onStart switches the sink to LOW_LATENCY`() {
         val recorder = ModeRecorder()
-        val observer = AppLifecycleScanModeObserver(recorder::record)
+        val scheduler = FakeScheduler()
+        val observer = AppLifecycleScanModeObserver(scheduler::schedule, setScanMode = recorder::record)
         val (owner, lifecycle) = newOwner()
         lifecycle.addObserver(observer)
 
@@ -49,7 +51,8 @@ class AppLifecycleScanModeObserverTest {
     @Test
     fun `onStop reverts the sink to BALANCED`() {
         val recorder = ModeRecorder()
-        val observer = AppLifecycleScanModeObserver(recorder::record)
+        val scheduler = FakeScheduler()
+        val observer = AppLifecycleScanModeObserver(scheduler::schedule, setScanMode = recorder::record)
         val (owner, lifecycle) = newOwner()
         lifecycle.addObserver(observer)
 
@@ -58,6 +61,12 @@ class AppLifecycleScanModeObserverTest {
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+
+        // The revert waits for the app to stay in the background (#381).
+        assertThat(recorder.modes).containsExactly(ScanSettings.SCAN_MODE_LOW_LATENCY)
+        assertThat(scheduler.pendingDelayMillis)
+            .isEqualTo(AppLifecycleScanModeObserver.DOWNGRADE_DELAY_MILLIS)
+        scheduler.runPending()
 
         assertThat(owner.lifecycle).isSameInstanceAs(lifecycle)
         // Both events fired in the right order: LOW_LATENCY then
@@ -76,13 +85,15 @@ class AppLifecycleScanModeObserverTest {
         // should produce exactly one scan-mode update so the scanner
         // tracks the most recent lifecycle event.
         val recorder = ModeRecorder()
-        val observer = AppLifecycleScanModeObserver(recorder::record)
+        val scheduler = FakeScheduler()
+        val observer = AppLifecycleScanModeObserver(scheduler::schedule, setScanMode = recorder::record)
         val (owner, lifecycle) = newOwner()
         lifecycle.addObserver(observer)
 
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        scheduler.runPending()
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
 
         assertThat(owner.lifecycle).isSameInstanceAs(lifecycle)
@@ -92,6 +103,47 @@ class AppLifecycleScanModeObserverTest {
                 ScanSettings.SCAN_MODE_BALANCED,
                 ScanSettings.SCAN_MODE_LOW_LATENCY,
             ).inOrder()
+    }
+
+    @Test
+    fun `a short trip to the background does not revert the mode`() {
+        // #381: the file picker during a send backgrounds the app for a
+        // few seconds. Reverting and upgrading again would restart the
+        // scan twice.
+        val recorder = ModeRecorder()
+        val scheduler = FakeScheduler()
+        val observer = AppLifecycleScanModeObserver(scheduler::schedule, setScanMode = recorder::record)
+        val (_, lifecycle) = newOwner()
+        lifecycle.addObserver(observer)
+
+        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
+
+        assertThat(scheduler.hasPending).isFalse()
+        assertThat(recorder.modes)
+            .containsExactly(
+                ScanSettings.SCAN_MODE_LOW_LATENCY,
+                ScanSettings.SCAN_MODE_LOW_LATENCY,
+            )
+    }
+
+    @Test
+    fun `cancelPendingDowngrade drops a revert that has not run`() {
+        val recorder = ModeRecorder()
+        val scheduler = FakeScheduler()
+        val observer = AppLifecycleScanModeObserver(scheduler::schedule, setScanMode = recorder::record)
+        val (_, lifecycle) = newOwner()
+        lifecycle.addObserver(observer)
+
+        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        observer.cancelPendingDowngrade()
+
+        assertThat(scheduler.hasPending).isFalse()
+        assertThat(recorder.modes).containsExactly(ScanSettings.SCAN_MODE_LOW_LATENCY)
     }
 
     /**
@@ -129,11 +181,40 @@ class AppLifecycleScanModeObserverTest {
      * because the observer always runs synchronously on the same
      * thread that fires the lifecycle event.
      */
+
     private class ModeRecorder {
         val modes: MutableList<Int> = mutableListOf()
 
         fun record(mode: Int) {
             modes += mode
+        }
+    }
+
+    /** Holds the one delayed action the observer schedules until a test runs or cancels it. */
+    private class FakeScheduler {
+        private var pending: Runnable? = null
+        var pendingDelayMillis: Long? = null
+            private set
+        val hasPending: Boolean
+            get() = pending != null
+
+        fun schedule(
+            delayMillis: Long,
+            action: Runnable,
+        ): AppLifecycleScanModeObserver.Cancellable {
+            pending = action
+            pendingDelayMillis = delayMillis
+            return AppLifecycleScanModeObserver.Cancellable {
+                pending = null
+                pendingDelayMillis = null
+            }
+        }
+
+        fun runPending() {
+            val action = checkNotNull(pending) { "nothing scheduled" }
+            pending = null
+            pendingDelayMillis = null
+            action.run()
         }
     }
 }

@@ -22,6 +22,7 @@ import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import dev.bluehouse.bada.discovery.Discovery
@@ -242,6 +243,8 @@ public class ReceiverForegroundService : Service() {
      */
     @Volatile
     private var processLifecycleObserver: AppLifecycleScanModeObserver? = null
+
+    private val mainHandler: Handler = Handler(Looper.getMainLooper())
 
     override fun onCreate() {
         super.onCreate()
@@ -531,6 +534,18 @@ public class ReceiverForegroundService : Service() {
             )
         bleScanner = scanner
         ActiveBleScannerHolder.set(scanner)
+        // Start in the mode the app's current state calls for. Starting
+        // in the default mode and letting the lifecycle observer switch
+        // it a moment later costs a second scan start, and Android
+        // refuses the sixth start in 30 seconds (#381).
+        val appInForeground =
+            ProcessLifecycleOwner
+                .get()
+                .lifecycle.currentState
+                .isAtLeast(Lifecycle.State.STARTED)
+        scanner.setScanMode(
+            if (appInForeground) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_BALANCED,
+        )
         // start() is idempotent and non-suspending; the receiver service
         // controls the single scan registration over its lifetime.
         scanner.start()
@@ -576,7 +591,12 @@ public class ReceiverForegroundService : Service() {
         // up `null` cleanly if the service tears down between
         // observer-attach and the next lifecycle callback.
         val observer =
-            AppLifecycleScanModeObserver { scanMode ->
+            AppLifecycleScanModeObserver(
+                scheduleDowngrade = { delayMillis, action ->
+                    mainHandler.postDelayed(action, delayMillis)
+                    AppLifecycleScanModeObserver.Cancellable { mainHandler.removeCallbacks(action) }
+                },
+            ) { scanMode ->
                 scanner.setScanMode(scanMode)
                 bleAdvertiser?.setAdvertiseMode(translateToAdvertiseMode(scanMode))
             }
@@ -1255,6 +1275,7 @@ public class ReceiverForegroundService : Service() {
         processLifecycleObserver?.let { observer ->
             runOnMainThread {
                 ProcessLifecycleOwner.get().lifecycle.removeObserver(observer)
+                observer.cancelPendingDowngrade()
             }
         }
         processLifecycleObserver = null
@@ -1933,11 +1954,23 @@ public fun interface SessionFactory {
  *   [BleQuickShareScanner.setScanMode]; tests use a recorder.
  */
 internal class AppLifecycleScanModeObserver(
+    private val scheduleDowngrade: (delayMillis: Long, action: Runnable) -> Cancellable,
+    private val downgradeDelayMillis: Long = DOWNGRADE_DELAY_MILLIS,
     private val setScanMode: (Int) -> Unit,
 ) : DefaultLifecycleObserver {
+    /** Cancels an action handed to [scheduleDowngrade] that has not run yet. */
+    fun interface Cancellable {
+        fun cancel()
+    }
+
+    private var pendingDowngrade: Cancellable? = null
+
     override fun onStart(owner: LifecycleOwner) {
         // App returned to the foreground: upgrade to LOW_LATENCY for
-        // responsiveness while the user is actively interacting.
+        // responsiveness while the user is actively interacting. If the
+        // downgrade from the last trip to the background has not run
+        // yet, the mode never changed and this is a no-op.
+        cancelPendingDowngrade()
         setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
     }
 
@@ -1945,6 +1978,27 @@ internal class AppLifecycleScanModeObserver(
         // App backgrounded: revert to BALANCED so the foreground
         // service can run the scan continuously without throttling and
         // without burning the battery.
-        setScanMode(ScanSettings.SCAN_MODE_BALANCED)
+        //
+        // The revert waits. Every mode change restarts the scan, and
+        // Android refuses an app's sixth scan start in 30 seconds
+        // (#381). A short trip to the background, such as the file
+        // picker during a send, would otherwise cost two starts.
+        cancelPendingDowngrade()
+        pendingDowngrade =
+            scheduleDowngrade(downgradeDelayMillis) {
+                pendingDowngrade = null
+                setScanMode(ScanSettings.SCAN_MODE_BALANCED)
+            }
+    }
+
+    /** Drops a revert that is still waiting. Called when the observer is detached. */
+    fun cancelPendingDowngrade() {
+        pendingDowngrade?.cancel()
+        pendingDowngrade = null
+    }
+
+    companion object {
+        /** How long the app stays in the background before the scan reverts to BALANCED. */
+        const val DOWNGRADE_DELAY_MILLIS: Long = 30_000L
     }
 }

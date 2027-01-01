@@ -33,6 +33,7 @@ import dev.bluehouse.bada.protocol.endpoint.DeviceType
 import dev.bluehouse.bada.protocol.endpoint.EndpointInfo
 import dev.bluehouse.bada.protocol.endpoint.NearbyServiceId
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
@@ -44,6 +45,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 public class BleFastAdvertisementScanner(
     private val context: Context,
+    private val scanStartBudget: BleScanStartBudget = BleScanStartBudget.shared,
 ) {
     @Suppress("CyclomaticComplexMethod")
     public fun scan(): Flow<Observation> =
@@ -146,6 +148,7 @@ public class BleFastAdvertisementScanner(
                 return@callbackFlow
             }
 
+            var refusedRestarts = 0
             val callback =
                 object : ScanCallback() {
                     override fun onScanResult(
@@ -167,9 +170,42 @@ public class BleFastAdvertisementScanner(
 
                     override fun onScanFailed(errorCode: Int) {
                         Log.w(TAG, "BLE fast-advertisement scan failed code=$errorCode")
-                        close()
+                        val refused = errorCode == BleScanStartBudget.SCAN_FAILED_SCANNING_TOO_FREQUENTLY
+                        if (!refused || refusedRestarts >= MAX_REFUSED_RESTARTS) {
+                            close()
+                            return
+                        }
+                        // Android refused the start as too frequent
+                        // (#381). Ending the flow here would leave the
+                        // send sheet without BLE discovery for as long
+                        // as it stays open, so start again once the
+                        // platform's window has room.
+                        refusedRestarts += 1
+                        scanStartBudget.noteRefused()
+                        val retryCallback = this
+                        launch {
+                            runCatching { scanner.stopScan(retryCallback) }
+                            val waitMillis = scanStartBudget.reserve()
+                            Log.w(TAG, "BLE fast-advertisement scan starts again in ${waitMillis}ms")
+                            delay(waitMillis)
+                            try {
+                                scanner.startScan(buildFilters(), buildSettings(), retryCallback)
+                            } catch (e: SecurityException) {
+                                Log.w(TAG, "BLE fast-advertisement scan restart rejected by platform", e)
+                                close()
+                            }
+                        }
                     }
                 }
+
+            // A start that would be the sixth in 30 seconds is refused,
+            // on some Android versions without any callback, and the
+            // scan then reports nothing (#381). Wait for room instead.
+            val waitMillis = scanStartBudget.reserve()
+            if (waitMillis > 0L) {
+                Log.w(TAG, "BLE fast-advertisement scan start held back ${waitMillis}ms by the scan-start limit")
+                delay(waitMillis)
+            }
 
             try {
                 Log.w(
@@ -405,6 +441,9 @@ public class BleFastAdvertisementScanner(
         private const val TAG: String = "BadaBleFastScan"
         private const val DEFAULT_GATT_SLOT_READ_COUNT: Int = 1
         private const val GATT_READ_RETRY_MILLIS: Long = 5_000L
+
+        /** Restarts after a "scanning too frequently" refusal before the scan gives up. */
+        private const val MAX_REFUSED_RESTARTS: Int = 2
         private val SERVICE_UUID: ParcelUuid
             get() = ParcelUuid.fromString(BleServiceData.SERVICE_UUID_128_STRING)
         private val DCT_SERVICE_UUID: ParcelUuid
