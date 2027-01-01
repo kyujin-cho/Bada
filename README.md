@@ -6,6 +6,19 @@ Bada is an Android app for sending and receiving files with **Quick
 Share / Nearby Share** peers without using Google Play Services for the
 protocol implementation.
 
+Quick Share is bundled with Google Play Services, so it cannot be used on
+devices where the service is missing or restricted. With Bada, you can still
+send and receive files with nearby Galaxy, Pixel, and Windows PC peers on
+those devices.
+
+You need Bada when:
+
+- You use a device where Quick Share is missing or unavailable, such as a
+  Chinese-market smartphone from vivo, OPPO, Xiaomi, or Huawei.
+- You use a custom ROM without Google apps installed.
+- You want to send and receive files using Quick Share as it is, without the
+  other person needing to install a separate app.
+
 It primarily targets interop with Android Quick Share, NearDrop on macOS, and
 Quick Share on Windows; because of limits on what a wide range of devices can
 support, AirDrop, AWDL, iPhone discovery, and Apple-side interop are not being

@@ -4,6 +4,14 @@
 
 Bada は、プロトコル実装に Google Play Services を使用せず、**Quick Share / Nearby Share** 対応端末とファイルを送受信するための Android アプリです。
 
+Quick Share は Google Play Services に含まれているため、同サービスがない端末や制限されている端末では使用できません。Bada を使用すると、こうした端末でも周囲の Galaxy、Pixel、Windows PC とファイルを送受信できます。
+
+次のような場合に必要です。
+
+- vivo、OPPO、Xiaomi、Huawei の中国国内向けスマートフォンのように、Quick Share がない、または利用できない端末を使用している場合
+- Google アプリをインストールしていないカスタム ROM を使用している場合
+- 相手に別のアプリをインストールしてもらう必要なく、既存の Quick Share のままファイルを送受信したい場合
+
 主に Android Quick Share、macOS の NearDrop、Windows の Quick Share との相互運用を対象としており、幅広い端末で対応できる範囲には制約があるため、AirDrop、AWDL、iPhone の検出、Apple 製品側との相互運用はまだ検討していません。
 
 <table>

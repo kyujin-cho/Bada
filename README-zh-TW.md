@@ -4,6 +4,14 @@
 
 Bada 是一款 Android 應用程式，無須依賴 Google Play Services 來實作通訊協定，即可與 **Quick Share / Nearby Share** 裝置互相傳送與接收檔案。
 
+Quick Share 包含於 Google Play Services 中，因此在缺少該服務或服務受限的裝置上無法使用。透過 Bada，即使在這類裝置上，也能與附近的 Galaxy、Pixel 及 Windows PC 互傳檔案。
+
+以下情況會需要使用 Bada：
+
+- 使用 vivo、OPPO、Xiaomi、Huawei 中國內銷版智慧型手機等沒有或無法使用 Quick Share 的裝置時
+- 使用未安裝 Google 應用程式的自訂 ROM 時
+- 希望對方無須另外安裝應用程式，即可直接透過原有的 Quick Share 互傳檔案時
+
 Bada 的主要目標是與 Android Quick Share、macOS 上的 NearDrop 以及 Windows 上的 Quick Share 互通，而由於各種裝置在支援能力上有所限制，目前尚未考慮 AirDrop、AWDL、iPhone 裝置探索與 Apple 端互通。
 
 <table>
