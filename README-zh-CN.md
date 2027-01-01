@@ -4,12 +4,16 @@
 
 Bada 是一款 Android 应用，无需依赖 Google Play Services 实现底层协议，即可与 **Quick Share / Nearby Share** 设备互相收发文件。
 
-本项目的目标是与原生 Android Quick Share、macOS 上的 NearDrop 以及 Windows 上的 Quick Share 互通。AirDrop、AWDL、iPhone 设备发现以及与 Apple 生态的互通不在支持范围内。
+Bada 主要致力于与 Android Quick Share、macOS 上的 NearDrop 以及 Windows 上的 Quick Share 互通；由于各类设备的支持能力有限，AirDrop、AWDL、iPhone 设备发现以及与 Apple 生态的互通目前暂未纳入考虑。
 
-<img src="docs/assets/zh-CN/home.png" alt="Bada 主界面" width="200">
-<img src="docs/assets/zh-CN/send.png" alt="Bada 发送面板" width="200">
-<img src="docs/assets/zh-CN/accept.png" alt="Bada 接收文件提示" width="200">
-<img src="docs/assets/zh-CN/settings.png" alt="Bada 设置界面" width="200">
+<table>
+  <tr>
+    <td><img src="docs/assets/zh-CN/home.png" alt="Bada 主界面"></td>
+    <td><img src="docs/assets/zh-CN/send.png" alt="Bada 发送面板"></td>
+    <td><img src="docs/assets/zh-CN/accept.png" alt="Bada 接收文件提示"></td>
+    <td><img src="docs/assets/zh-CN/settings.png" alt="Bada 设置界面"></td>
+  </tr>
+</table>
 
 ## 功能特性
 
@@ -24,8 +28,6 @@ Bada 是一款 Android 应用，无需依赖 Google Play Services 实现底层�
 - 提供系统快捷设置磁贴，一键即可开启接收。
 - 在 **设置** > **主题** 中提供两套主题：**Bada** 和 **Material 3 Expressive**。在 Android 12 及以上版本中，开启 **壁纸颜色** 可让应用配色跟随壁纸自动适配。
 - 支持英语、韩语、日语、简体中文、繁体中文和俄语。
-
-Bada 目前仍处于早期开发阶段，无论两台设备是否连接至同一个 Wi-Fi 网络，均支持文件传输。
 
 ## 安装
 
@@ -103,7 +105,7 @@ adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk
 
 ## 权限说明
 
-Bada 仅请求与文件接收、设备发现、传输状态展示、可选分享功能以及应用自身更新流程相关的权限：
+Bada 仅请求与文件接收、设备发现、传输状态展示以及应用自身更新流程相关的权限：
 
 - **附近 Wi-Fi 设备**：用于在局域网内发现和广播 Quick Share 设备。
 - **蓝牙广播与扫描**：用于发送和监听附近 Quick Share 发现流程所需的 BLE 信号。
@@ -112,10 +114,10 @@ Bada 仅请求与文件接收、设备发现、传输状态展示、可选分享
 - **旧版 Android 上的位置信息**：Android 11 及更低版本将 BLE 扫描结果及部分 Wi-Fi API 归入位置权限管理。Bada 不会使用你的实际地理位置。
 - **忽略电池优化**：可选，但在后台管控较严的厂商系统上有助于防止前台服务被强行中止。
 - **相机**：仅用于扫描二维码，可选。
-- **NFC**：用于 **NFC 碰一碰分享**，以及两台装有 Bada 的手机之间交换 **名片**。
-- **通讯录和电话号码**（可选，仅在使用相关功能时请求）：设置 **名片** 时，可从本机联系人和 SIM 卡号码自动预填信息，收到的名片也可以直接保存到通讯录。不授予这些权限时，你仍可手动填写名片，并通过系统的添加联系人界面保存收到的名片。
 - **全屏通知**（可选）：允许在收到传输请求时，在其他应用上方和锁屏界面直接弹出确认码。未授予时，提示将以普通通知形式送达。
 - **安装未知应用**（`REQUEST_INSTALL_PACKAGES`，仅限 GitHub 版本）：允许应用内自更新功能安装从 GitHub Releases 下载的新版 Bada APK；安装时系统仍会弹出确认对话框，且该权限由用户自主选择是否授予。
+
+应用清单中还声明了 NFC、通讯录和电话号码权限，用于仍在开发中且已在应用内隐藏的名片交换功能。Bada 不会请求访问通讯录或电话号码。
 
 GitHub 版本还会在后台每 6 小时轮询一次 GitHub Releases，以便在有新版本时提醒你；你可以在 **设置** 中关闭 **自动检查更新** 开关来停用此功能。F-Droid 版本通过 F-Droid 获取更新：它不会自行下载或安装 APK，不请求 `REQUEST_INSTALL_PACKAGES` 权限，且默认关闭 GitHub 更新检查，除非你手动开启该开关。
 

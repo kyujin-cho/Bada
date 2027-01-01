@@ -6,14 +6,19 @@ Bada is an Android app for sending and receiving files with **Quick
 Share / Nearby Share** peers without using Google Play Services for the
 protocol implementation.
 
-It targets interop with stock Android Quick Share, NearDrop on macOS, and
-Quick Share on Windows. AirDrop, AWDL, iPhone discovery, and Apple-side
-interop are out of scope.
+It primarily targets interop with Android Quick Share, NearDrop on macOS, and
+Quick Share on Windows; because of limits on what a wide range of devices can
+support, AirDrop, AWDL, iPhone discovery, and Apple-side interop are not being
+considered yet.
 
-<img src="docs/assets/en/home.png" alt="Bada home screen" width="200">
-<img src="docs/assets/en/send.png" alt="Bada send sheet" width="200">
-<img src="docs/assets/en/accept.png" alt="Bada incoming transfer prompt" width="200">
-<img src="docs/assets/en/settings.png" alt="Bada settings" width="200">
+<table>
+  <tr>
+    <td><img src="docs/assets/en/home.png" alt="Bada home screen"></td>
+    <td><img src="docs/assets/en/send.png" alt="Bada send sheet"></td>
+    <td><img src="docs/assets/en/accept.png" alt="Bada incoming transfer prompt"></td>
+    <td><img src="docs/assets/en/settings.png" alt="Bada settings"></td>
+  </tr>
+</table>
 
 ## What It Does
 
@@ -39,9 +44,6 @@ interop are out of scope.
   colors to the wallpaper.
 - Supports English, Korean, Japanese, Simplified Chinese, Traditional Chinese,
   and Russian.
-
-Bada is still an early project, and transfers work both when the two devices
-share a Wi-Fi network and when they do not.
 
 ## Install
 
@@ -146,7 +148,7 @@ Networking notes:
 ## Permissions
 
 Bada asks for permissions tied to receiving, discovery, transfer visibility,
-optional sharing features, and its own update flow:
+and its own update flow:
 
 - **Nearby Wi-Fi devices**: discovers and advertises Quick Share peers on the
   local network.
@@ -162,13 +164,6 @@ optional sharing features, and its own update flow:
 - **Battery optimization exemption**: optional, but useful on OEM builds that
   aggressively stop background foreground services.
 - **Camera**: used only by the QR scanner. Optional.
-- **NFC**: used by **NFC tap to share** and by the **Name Card** exchange
-  between two Bada phones.
-- **Contacts and phone number** (optional, asked only when used): the **Name
-  Card** setup can pre-fill your card from the phone's own contact and SIM
-  number, and a received card can be saved to contacts. Without these
-  permissions you can type the card by hand and save a received card through
-  the system's add-contact screen.
 - **Full-screen notifications** (optional): lets an incoming transfer show its
   PIN over other apps and on the lock screen. Without it the prompt arrives as
   a notification.
@@ -176,6 +171,10 @@ optional sharing features, and its own update flow:
   lets the in-app self-update install a newer Bada APK downloaded from GitHub
   releases; the system still shows its own confirm dialog, and the grant is
   opt-in.
+
+The manifest also declares NFC, contacts, and phone number permissions for a
+name card exchange that is still in development and hidden in the app. Bada
+does not ask for contacts or phone number access.
 
 The GitHub build also polls GitHub releases every 6 hours in the background to
 notify you of new versions; this can be turned off with the **Automatic update

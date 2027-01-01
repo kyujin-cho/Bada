@@ -4,12 +4,16 @@
 
 Bada は、プロトコル実装に Google Play Services を使用せず、**Quick Share / Nearby Share** 対応端末とファイルを送受信するための Android アプリです。
 
-標準の Android Quick Share、macOS の NearDrop、Windows の Quick Share との相互運用を対象としています。AirDrop、AWDL、iPhone の検出、Apple 製品側との相互運用は対象外です。
+主に Android Quick Share、macOS の NearDrop、Windows の Quick Share との相互運用を対象としており、幅広い端末で対応できる範囲には制約があるため、AirDrop、AWDL、iPhone の検出、Apple 製品側との相互運用はまだ検討していません。
 
-<img src="docs/assets/ja/home.png" alt="Bada のホーム画面" width="200">
-<img src="docs/assets/ja/send.png" alt="Bada の送信シート" width="200">
-<img src="docs/assets/ja/accept.png" alt="Bada の受信確認プロンプト" width="200">
-<img src="docs/assets/ja/settings.png" alt="Bada の設定画面" width="200">
+<table>
+  <tr>
+    <td><img src="docs/assets/ja/home.png" alt="Bada のホーム画面"></td>
+    <td><img src="docs/assets/ja/send.png" alt="Bada の送信シート"></td>
+    <td><img src="docs/assets/ja/accept.png" alt="Bada の受信確認プロンプト"></td>
+    <td><img src="docs/assets/ja/settings.png" alt="Bada の設定画面"></td>
+  </tr>
+</table>
 
 ## 主な機能
 
@@ -24,8 +28,6 @@ Bada は、プロトコル実装に Google Play Services を使用せず、**Qui
 - ワンタップで受信を開始できるクイック設定タイルを備えています。
 - **設定** > **テーマ** に、**Bada** と **Material 3 Expressive** の 2 つのテーマを用意しています。Android 12 以降では、**壁紙の色** を有効にすると壁紙に合わせてアプリの配色が変化します。
 - 英語、韓国語、日本語、簡体字中国語、繁体字中国語、ロシア語に対応しています。
-
-Bada はまだ初期段階のプロジェクトですが、2 台の端末が同じ Wi-Fi ネットワークに接続している場合でも、接続していない場合でも転送を行えます。
 
 ## インストール
 
@@ -103,7 +105,7 @@ Bada の **フォルダを送信** を使うと、フォルダ構成を維持し
 
 ## 権限
 
-Bada は、受信、端末検出、転送状況の表示、オプションの共有機能、およびアプリ自身のアップデート機能に関連する権限を求めます。
+Bada は、受信、端末検出、転送状況の表示、およびアプリ自身のアップデート機能に関連する権限を求めます。
 
 - **付近の Wi-Fi デバイス**: ローカルネットワーク上の Quick Share 対応端末を検出し、自端末を通知します。
 - **Bluetooth のアドバタイズ / スキャン**: 近距離の Quick Share 検出で使用する BLE パルスを送受信します。
@@ -112,10 +114,10 @@ Bada は、受信、端末検出、転送状況の表示、オプションの共
 - **旧バージョンの Android における位置情報**: Android 11 以下では、BLE スキャン結果や一部の Wi-Fi API の利用に位置情報の権限が必要です。Bada は物理的な位置情報を使用しません。
 - **バッテリー最適化の除外**: 任意ですが、バックグラウンドのフォアグラウンドサービスを厳しく停止するメーカー製 OS では有効にしておくと安定します。
 - **カメラ**: QR スキャナーでのみ使用します。任意です。
-- **NFC**: **NFC タップ共有** および Bada 端末同士での **ネームカード** 交換に使用します。
-- **連絡先と電話番号**（任意、利用時のみ要求）: **ネームカード** の設定時に端末の自分の連絡先や SIM の電話番号を自動入力したり、受信したカードを連絡先に保存したりするために使用します。権限を許可しなくても、カード情報を手動で入力し、受信したカードはシステムの連絡先追加画面から保存できます。
 - **全画面通知**（任意）: 受信時に他のアプリの上やロック画面上に PIN 確認画面を表示できるようにします。許可しない場合は通常の通知として届きます。
 - **不明なアプリのインストール**（`REQUEST_INSTALL_PACKAGES`、GitHub ビルドのみ）: アプリ内の自己アップデート機能で GitHub Releases からダウンロードした新しい Bada APK をインストールできるようにします。実際のインストール時にはシステムの確認ダイアログが表示され、権限の付与は任意です。
+
+マニフェストには、まだ開発中でアプリ内では非表示になっているネームカード交換機能向けに、NFC、連絡先、電話番号の権限も宣言されています。Bada が連絡先や電話番号へのアクセスを求めることはありません。
 
 また、GitHub ビルドは新しいバージョンを通知するために 6 時間ごとにバックグラウンドで GitHub Releases を確認します。この動作は **設定** の **自動アップデート確認** トグルでオフにできます。F-Droid ビルドは F-Droid 経由でアップデートされるため、アプリ自身が APK をダウンロードまたはインストールすることはなく、`REQUEST_INSTALL_PACKAGES` も要求しません。GitHub の更新確認も、トグルをオンにするまでオフのままになっています。
 

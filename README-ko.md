@@ -6,10 +6,14 @@ Bada는 프로토콜 구현에 Google Play Services를 사용하지 않고 **Qui
 
 기본적으로 Android Quick Share, macOS의 NearDrop, Windows의 Quick Share와의 상호운용을 목표로 하며, 다양한 디바이스들의 지원 능력 한계로 인해 AirDrop, AWDL, iPhone 검색 및 Apple 측 상호운용은 아직 검토하고 있지 않습니다.
 
-<img src="docs/assets/ko/home.png" alt="Bada 홈 화면" width="200">
-<img src="docs/assets/ko/send.png" alt="Bada 보내기 시트" width="200">
-<img src="docs/assets/ko/accept.png" alt="Bada 수신 확인 화면" width="200">
-<img src="docs/assets/ko/settings.png" alt="Bada 설정 화면" width="200">
+<table>
+  <tr>
+    <td><img src="docs/assets/ko/home.png" alt="Bada 홈 화면"></td>
+    <td><img src="docs/assets/ko/send.png" alt="Bada 보내기 시트"></td>
+    <td><img src="docs/assets/ko/accept.png" alt="Bada 수신 확인 화면"></td>
+    <td><img src="docs/assets/ko/settings.png" alt="Bada 설정 화면"></td>
+  </tr>
+</table>
 
 ## 주요 기능
 
@@ -101,7 +105,7 @@ Bada의 **폴더 보내기**를 사용하면 폴더 구조를 유지한 채 폴�
 
 ## 권한
 
-Bada는 파일 수신, 기기 검색, 전송 상태 표시, 선택적 공유 기능 및 자체 업데이트 절차를 위해 다음 권한을 요청합니다.
+Bada는 파일 수신, 기기 검색, 전송 상태 표시 및 자체 업데이트 절차를 위해 다음 권한을 요청합니다.
 
 - **근처 Wi-Fi 기기**: 로컬 네트워크에서 Quick Share 기기를 검색하고 알리는 데 사용합니다.
 - **Bluetooth 송출 및 스캔**: 근거리 Quick Share 검색에 사용되는 BLE 신호를 송출하고 수신합니다.
@@ -110,10 +114,10 @@ Bada는 파일 수신, 기기 검색, 전송 상태 표시, 선택적 공유 기
 - **구버전 Android의 위치 권한**: Android 11 이하에서는 BLE 스캔 결과와 일부 Wi-Fi API가 위치 권한을 통해 제공됩니다. Bada는 실제 물리적 위치를 사용하지 않습니다.
 - **배터리 최적화 제외**: 선택 사항이지만, 백그라운드에서 실행되는 포그라운드 서비스를 강하게 종료하는 제조사 기기에서 유용합니다.
 - **카메라**: QR 코드 스캐너에서만 사용합니다. 선택 사항입니다.
-- **NFC**: 두 Bada 기기 간의 **NFC 탭 공유**와 **네임 카드** 교환에 사용합니다.
-- **연락처 및 전화번호**(선택 사항, 사용 시에만 요청): **네임 카드** 설정 시 기기의 내 연락처와 SIM 전화번호로 카드 정보를 미리 채울 수 있으며, 수신한 카드를 연락처에 저장할 수 있습니다. 이 권한이 없어도 카드를 직접 입력할 수 있고, 수신한 카드는 시스템의 연락처 추가 화면을 통해 저장할 수 있습니다.
 - **전체 화면 알림**(선택 사항): 파일 수신 시 다른 앱 위나 잠금 화면에 PIN 확인 화면을 바로 표시할 수 있습니다. 이 권한이 없으면 수신 요청이 일반 알림으로 도착합니다.
 - **출처를 알 수 없는 앱 설치**(`REQUEST_INSTALL_PACKAGES`, GitHub 빌드 전용): 앱 내 자체 업데이트 기능이 GitHub 릴리스에서 다운로드한 최신 Bada APK를 설치할 수 있도록 합니다. 실제 설치 시에는 시스템 확인 대화상자가 별도로 표시되며, 권한 허용 여부는 사용자가 직접 선택합니다.
+
+매니페스트에는 아직 개발 중이며 앱에서는 숨겨져 있는 네임 카드 교환 기능을 위해 NFC, 연락처, 전화번호 권한도 선언되어 있습니다. Bada는 연락처나 전화번호 접근 권한을 요청하지 않습니다.
 
 GitHub 빌드는 새 버전을 알리기 위해 6시간마다 백그라운드에서 GitHub 릴리스를 확인하며, 이 기능은 **설정**의 **자동 업데이트 확인** 토글로 끌 수 있습니다. F-Droid 빌드는 F-Droid를 통해 업데이트를 받으므로 자체적으로 APK를 다운로드하거나 설치하지 않고 `REQUEST_INSTALL_PACKAGES` 권한도 요청하지 않으며, 사용자가 토글을 켜기 전까지 GitHub 업데이트 확인 기능을 꺼 둔 상태로 유지합니다.
 
