@@ -1,5 +1,20 @@
 # Changelog
 
+## 20270101.01
+
+- **Introducing receive modes** - Now you can choose when your phone receives files, right on the home screen: While open, On scan, or Always. While open stops receiving a few seconds after you leave Bada, and a transfer that is already running still finishes. On scan works the way Bada did before. You can also turn Bada off and on with the power button in the top bar. This replaces the on/off switch in Settings. (#348, #379)
+- **Introducing QR code receiving** - Now you can receive files by scanning the Quick Share QR code on a Pixel or Galaxy phone. Tap the QR icon in the top bar and point the camera at the code. (#369, #370)
+- **Introducing Russian** - Now you can use Bada in Russian. (#349)
+- **Introducing our new app icon** - Now you can find Bada on your home screen by the "b" from its logo. The icon also supports themed icons on Android 13 and later. (#374, #377)
+- **Improved Quick Settings tile** - Now you can start receiving with one tap on the Quick Settings tile. Before, the tile only opened the app. (#366, #367)
+- **Improved Credits screen** - Now you can see the people who contributed code to Bada on the Credits screen. (#373, #376)
+- **Improved scrolling in Settings** - Now you can scroll Settings and see the content fade out at the top and bottom of the list. Before, it was cut off in a hard line. (#375, #378)
+- **Fixed failed transfers between phones on different networks** - Now you can send and receive more reliably when the two phones do not share a Wi-Fi network. Before, some of these transfers stopped partway with an error. (#353, #354, #355, #356, #357, #358)
+- **Fixed sends that showed "Sent" when nothing arrived** - Now you can trust the result of a send that starts over Bluetooth Low Energy. Before, when the other phone never offered Wi-Fi Direct, Bada showed the send as complete although no file arrived. (#347, #351)
+- **Fixed a freeze when the receiving phone has Wi-Fi off** - Now you can send to a phone with Wi-Fi turned off and keep using Bada. Before, the app could stop responding. (#350, #352)
+- **Fixed Bada missing from the list on some Pixel phones** - Now you can receive from a Pixel phone that reads the older form of Bada's Bluetooth advertisement. Before, such a phone could not read the advertisement and did not list Bada. (#380)
+- **Fixed D-Pad and arrow-key navigation** - Now you can move through the receive prompt and the send sheet with a D-Pad or keyboard arrow keys. Before, focus got stuck or closed the sheet. (#363, #365)
+
 ## 20261123.01
 
 - **Introducing the Material 3 Expressive theme** - Now you can switch to Google's Material 3 Expressive design in Settings > Theme, with vibrant colors, buttons that change shape, and spring motion. On Android 12 and later, you can also turn on Wallpaper colors to match the app's colors to your wallpaper. Bada stays the default theme and looks the same as before. (#326, #327)
