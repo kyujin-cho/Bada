@@ -188,6 +188,78 @@ class BleQuickShareScannerTest {
         }
 
     @Test
+    fun `setScanMode keeps the current mode when recent scan starts leave no room`() =
+        runTest {
+            // #381: a mode change restarts the scan, and the sixth start
+            // in 30 seconds is refused. With three starts already booked
+            // a restart would leave fewer than two for discovery.
+            val budget = BleScanStartBudget(nowMillis = { 0L })
+            repeat(3) { budget.reserve() }
+            val gate = FakeBleScannerGate()
+            val scanner =
+                BleQuickShareScanner.forTesting(
+                    coroutineScope = backgroundScope,
+                    gate = gate,
+                    permissionChecker = { true },
+                    scanStartBudget = budget,
+                )
+
+            scanner.start()
+            assertThat(scanner.setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)).isFalse()
+
+            assertThat(gate.startCount).isEqualTo(1)
+            assertThat(gate.stopCount).isEqualTo(0)
+            assertThat(scanner.isScanning).isTrue()
+            assertThat(scanner.activeScanMode).isEqualTo(ScanSettings.SCAN_MODE_BALANCED)
+        }
+
+    @Test
+    fun `a scan refused as too frequent is dropped and started again`() =
+        runTest {
+            // #381: the refused registration delivers nothing, and start()
+            // would treat it as a scan in flight forever.
+            var now = 0L
+            val budget = BleScanStartBudget(nowMillis = { now })
+            val gate = FakeBleScannerGate()
+            val scanner =
+                BleQuickShareScanner.forTesting(
+                    coroutineScope = backgroundScope,
+                    gate = gate,
+                    permissionChecker = { true },
+                    scanStartBudget = budget,
+                )
+            scanner.start()
+
+            gate.failScan(BleScanStartBudget.SCAN_FAILED_SCANNING_TOO_FREQUENTLY)
+
+            assertThat(gate.stopCount).isEqualTo(1)
+            assertThat(gate.startCount).isEqualTo(2)
+            assertThat(scanner.isScanning).isTrue()
+            // The refusal closes the window for everyone else too.
+            assertThat(budget.hasRoom()).isFalse()
+            now = BleScanStartBudget.WINDOW_MILLIS
+            assertThat(budget.hasRoom()).isTrue()
+        }
+
+    @Test
+    fun `another scan failure does not restart the scan`() =
+        runTest {
+            val gate = FakeBleScannerGate()
+            val scanner =
+                BleQuickShareScanner.forTesting(
+                    coroutineScope = backgroundScope,
+                    gate = gate,
+                    permissionChecker = { true },
+                )
+            scanner.start()
+
+            gate.failScan(errorCode = 2)
+
+            assertThat(gate.startCount).isEqualTo(1)
+            assertThat(gate.stopCount).isEqualTo(0)
+        }
+
+    @Test
     fun `setScanMode is a no-op when already on the requested mode`() =
         runTest {
             val gate = FakeBleScannerGate()
@@ -425,12 +497,21 @@ class BleQuickShareScannerTest {
             return Registration()
         }
 
+        private val sinks = mutableListOf<BleScannerGate.PulseSink>()
+
         override fun addSink(sink: BleScannerGate.PulseSink) {
             sinkCount++
+            sinks += sink
         }
 
         override fun removeSink(sink: BleScannerGate.PulseSink) {
             sinkCount--
+            sinks -= sink
+        }
+
+        /** Reports a platform scan failure to every sink, as the root callback does. */
+        fun failScan(errorCode: Int) {
+            sinks.toList().forEach { it.onFailed(errorCode) }
         }
 
         private inner class Registration : BleScannerGate.Registration {

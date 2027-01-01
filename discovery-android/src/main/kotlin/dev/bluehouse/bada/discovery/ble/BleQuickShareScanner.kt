@@ -16,6 +16,8 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelUuid
 import androidx.annotation.RequiresPermission
 import androidx.core.content.ContextCompat
@@ -137,6 +139,7 @@ public class BleQuickShareScanner internal constructor(
     private val permissionChecker: PermissionChecker,
     private val inactivityTimeoutMillis: Long = DEFAULT_INACTIVITY_TIMEOUT_MILLIS,
     private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val scanStartBudget: BleScanStartBudget = BleScanStartBudget(),
 ) {
     /**
      * Production constructor. Builds a real [BleScannerGate] over the
@@ -149,9 +152,10 @@ public class BleQuickShareScanner internal constructor(
         inactivityTimeoutMillis: Long = DEFAULT_INACTIVITY_TIMEOUT_MILLIS,
     ) : this(
         coroutineScope = coroutineScope,
-        gate = AndroidBleScannerGate(context.applicationContext),
+        gate = AndroidBleScannerGate(context.applicationContext, BleScanStartBudget.shared),
         permissionChecker = AndroidPermissionChecker(context.applicationContext),
         inactivityTimeoutMillis = inactivityTimeoutMillis,
+        scanStartBudget = BleScanStartBudget.shared,
     )
 
     /**
@@ -263,6 +267,9 @@ public class BleQuickShareScanner internal constructor(
 
                     override fun onFailed(errorCode: Int) {
                         Log.w(TAG, "BLE scan failed errorCode=$errorCode")
+                        if (errorCode == BleScanStartBudget.SCAN_FAILED_SCANNING_TOO_FREQUENTLY) {
+                            restartAfterRefusal()
+                        }
                     }
                 }
             gate.addSink(sink)
@@ -270,6 +277,31 @@ public class BleQuickShareScanner internal constructor(
             Log.w(TAG, "start: BLE pulse scan started mode=${describeScanMode(currentScanMode)}")
             true
         }
+
+    /**
+     * The platform refused the scan as too frequent (#381). The
+     * registration it left behind delivers nothing while [start] still
+     * sees a scan in flight, so drop it and start again. The gate holds
+     * the new start back until the platform's window has room.
+     */
+    private fun restartAfterRefusal() {
+        scanStartBudget.noteRefused()
+        synchronized(lifecycleLock) {
+            val current = registration ?: return
+            primarySink?.let { gate.removeSink(it) }
+            primarySink = null
+            try {
+                current.close()
+            } catch (
+                @Suppress("TooGenericExceptionCaught") t: Throwable,
+            ) {
+                Log.w(TAG, "restartAfterRefusal: close of refused registration threw", t)
+            }
+            registration = null
+        }
+        Log.w(TAG, "BLE pulse scan refused as too frequent; starting again when allowed")
+        start()
+    }
 
     /**
      * Switches the platform scan to the given [ScanSettings] scan-mode
@@ -292,6 +324,13 @@ public class BleQuickShareScanner internal constructor(
      * Failures during the re-registration are logged but non-fatal: the
      * receiver service continues without BLE, and the next [start]
      * attempt will retry.
+     *
+     * A re-registration is one more scan start against Android's limit
+     * of five in 30 seconds (#381). When fewer than
+     * [MODE_CHANGE_KEEP_FREE] starts would be left afterwards, the scan
+     * keeps its current mode and this call returns `false`: a mode
+     * change is an optimisation, and the starts are needed for the send
+     * sheet's discovery scan.
      *
      * @param mode scan mode constant from [ScanSettings].
      * @return `true` if the scanner ended up running on the requested
@@ -320,6 +359,16 @@ public class BleQuickShareScanner internal constructor(
                         "${describeScanMode(previous)} -> ${describeScanMode(mode)}",
                 )
                 return@synchronized true
+            }
+
+            if (!scanStartBudget.hasRoom(keepFree = MODE_CHANGE_KEEP_FREE)) {
+                currentScanMode = previous
+                Log.w(
+                    TAG,
+                    "setScanMode: kept ${describeScanMode(previous)}, " +
+                        "too many recent scan starts to switch to ${describeScanMode(mode)}",
+                )
+                return@synchronized false
             }
 
             // Active path: tear down the existing registration and bring
@@ -455,6 +504,12 @@ public class BleQuickShareScanner internal constructor(
         private const val PULSES_BUFFER: Int = 16
 
         /**
+         * Scan starts a mode change leaves for other callers. The send
+         * sheet's discovery scan and a receiver restart each need one.
+         */
+        internal const val MODE_CHANGE_KEEP_FREE: Int = 2
+
+        /**
          * String form of the Quick Share BLE service UUID per
          * PROTOCOL.md — the 16-bit short ID `0xFE2C` expanded into the
          * SIG base UUID. Pin the string here so JVM unit tests, where
@@ -579,6 +634,7 @@ public class BleQuickShareScanner internal constructor(
             permissionChecker: PermissionChecker = PermissionChecker { true },
             inactivityTimeoutMillis: Long = DEFAULT_INACTIVITY_TIMEOUT_MILLIS,
             nowMillis: () -> Long = System::currentTimeMillis,
+            scanStartBudget: BleScanStartBudget = BleScanStartBudget(),
         ): BleQuickShareScanner =
             BleQuickShareScanner(
                 coroutineScope = coroutineScope,
@@ -586,6 +642,7 @@ public class BleQuickShareScanner internal constructor(
                 permissionChecker = permissionChecker,
                 inactivityTimeoutMillis = inactivityTimeoutMillis,
                 nowMillis = nowMillis,
+                scanStartBudget = scanStartBudget,
             )
     }
 }
@@ -720,7 +777,10 @@ public interface BleScannerGate {
  */
 internal class AndroidBleScannerGate(
     private val context: Context,
+    private val scanStartBudget: BleScanStartBudget,
 ) : BleScannerGate {
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     private val sinks = mutableListOf<BleScannerGate.PulseSink>()
     private val sinksLock = Any()
 
@@ -751,12 +811,18 @@ internal class AndroidBleScannerGate(
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
     override fun startScan(scanMode: Int): BleScannerGate.Registration? {
         val scanner = resolveScanner() ?: return null
-        scanner.startScan(
-            BleQuickShareScanner.buildScanFilters(),
-            BleQuickShareScanner.buildScanSettings(scanMode),
-            rootCallback,
-        )
-        return Registration(scanner)
+        val registration = Registration(scanner, scanMode)
+        val waitMillis = scanStartBudget.reserve()
+        if (waitMillis <= 0L) {
+            registration.startNow()
+        } else {
+            // Starting now would be refused as too frequent (#381) and
+            // leave a scan that never reports. Start when the window
+            // has room; close() cancels a start that is still waiting.
+            Log.w(BleQuickShareScanner.TAG, "BLE pulse scan start held back ${waitMillis}ms by the scan-start limit")
+            registration.startAfter(waitMillis)
+        }
+        return registration
     }
 
     override fun addSink(sink: BleScannerGate.PulseSink) {
@@ -785,14 +851,47 @@ internal class AndroidBleScannerGate(
 
     private inner class Registration(
         private val scanner: BluetoothLeScanner,
+        private val scanMode: Int,
     ) : BleScannerGate.Registration {
-        @Volatile
         private var closed: Boolean = false
+        private var started: Boolean = false
+
+        private val delayedStart =
+            Runnable {
+                try {
+                    startNow()
+                } catch (
+                    @Suppress("TooGenericExceptionCaught") t: Throwable,
+                ) {
+                    // Permission revoked or Bluetooth turned off while
+                    // the start was waiting.
+                    Log.w(BleQuickShareScanner.TAG, "delayed BLE pulse scan start threw", t)
+                }
+            }
 
         @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
+        @Synchronized
+        fun startNow() {
+            if (closed || started) return
+            scanner.startScan(
+                BleQuickShareScanner.buildScanFilters(),
+                BleQuickShareScanner.buildScanSettings(scanMode),
+                rootCallback,
+            )
+            started = true
+        }
+
+        fun startAfter(delayMillis: Long) {
+            mainHandler.postDelayed(delayedStart, delayMillis)
+        }
+
+        @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
+        @Synchronized
         override fun close() {
             if (closed) return
             closed = true
+            mainHandler.removeCallbacks(delayedStart)
+            if (!started) return
             try {
                 scanner.stopScan(rootCallback)
             } catch (
