@@ -4,7 +4,7 @@
 
 Bada는 프로토콜 구현에 Google Play Services를 사용하지 않고 **Quick Share / Nearby Share** 기기와 파일을 주고받는 Android 앱입니다.
 
-Quick Share는 Google Play Services에 포함되어 있어, 해당 서비스가 없거나 제한된 기기에서는 사용할 수 없습니다. Bada를 사용하면 이런 기기에서도 주변의 Galaxy, Pixel, Windows PC와 파일을 주고받을 수 있습니다.
+Quick Share는 Google Play Services에 포함되어 있어, 해당 서비스가 없거나 제한된 기기에서는 사용할 수 없습니다. Bada는 이런 기기에서도 주변의 Galaxy, Pixel, Windows PC와 파일을 주고받을 수 있도록 해 주는 것을 목표로 개발된 애플리케이션입니다. 
 
 다음과 같은 경우에 필요합니다.
 
@@ -125,18 +125,16 @@ Bada는 파일 수신, 기기 검색, 전송 상태 표시 및 자체 업데이�
 - **전체 화면 알림**(선택 사항): 파일 수신 시 다른 앱 위나 잠금 화면에 PIN 확인 화면을 바로 표시할 수 있습니다. 이 권한이 없으면 수신 요청이 일반 알림으로 도착합니다.
 - **출처를 알 수 없는 앱 설치**(`REQUEST_INSTALL_PACKAGES`, GitHub 빌드 전용): 앱 내 자체 업데이트 기능이 GitHub 릴리스에서 다운로드한 최신 Bada APK를 설치할 수 있도록 합니다. 실제 설치 시에는 시스템 확인 대화상자가 별도로 표시되며, 권한 허용 여부는 사용자가 직접 선택합니다.
 
-매니페스트에는 아직 개발 중이며 앱에서는 숨겨져 있는 네임 카드 교환 기능을 위해 NFC, 연락처, 전화번호 권한도 선언되어 있습니다. Bada는 연락처나 전화번호 접근 권한을 요청하지 않습니다.
-
 GitHub 빌드는 새 버전을 알리기 위해 6시간마다 백그라운드에서 GitHub 릴리스를 확인하며, 이 기능은 **설정**의 **자동 업데이트 확인** 토글로 끌 수 있습니다. F-Droid 빌드는 F-Droid를 통해 업데이트를 받으므로 자체적으로 APK를 다운로드하거나 설치하지 않고 `REQUEST_INSTALL_PACKAGES` 권한도 요청하지 않으며, 사용자가 토글을 켜기 전까지 GitHub 업데이트 확인 기능을 꺼 둔 상태로 유지합니다.
 
 ## 문제 해결
 
-- 근처 기기가 표시되지 않으면 먼저 두 기기를 같은 Wi-Fi 네트워크에 연결하고 게스트 네트워크 또는 클라이언트 격리 설정을 해제합니다.
-- 기본 Android 발신 기기에서 Bada가 보이지 않으면 Bada를 열고 **파일 받기**를 **항상**으로 설정합니다.
-- 화면이 꺼질 때 수신이 중지되면 **설정** > **백그라운드 활동**에서 Bada의 배터리 최적화를 해제합니다.
+- 근처 기기가 표시되지 않는 경우, 먼저 두 기기를 같은 Wi-Fi 네트워크에 연결하고 게스트 네트워크 또는 클라이언트 격리 설정을 해제합니다.
+- 기본 Android 발신 기기에서 Bada가 보이지 않는 경우에는 Bada를 열고 **파일 받기**를 **항상**으로 설정합니다.
+- 화면이 꺼질 때 수신이 중지되면 **설정** > **백그라운드 활동**에서 Bada의 배터리 최적화를 해제하세요.
 - Samsung 로그에 `No handler registered`가 표시되더라도 즉시 실패로 판단하지 말고 발신 측 또는 수신 측 UI에서 전송이 계속 진행되고 있는지 확인합니다.
-- vivo, OriginOS, Funtouch OS 기기에서 설치가 멈춰 있는 경우 제조사의 보안 확인 창이 수동 승인을 기다리고 있을 수 있습니다.
-- 받은 파일이 보이지 않으면 선택한 저장 폴더와 전송 상태가 **완료됨**에 도달했는지 확인합니다.
+- 받은 파일이 보이지 않는다면, 선택한 저장 폴더와 전송 상태가 **완료됨**에 도달했는지 확인합니다.
+- 강화된 Android 보안 정책으로 인해 GitHub를 통해 배포되는 Application의 설치 절차가 까다로워졌을 수 있습니다. 자세한 내용은 각 개발사의 공지를 참조하세요.
 
 ## 프로젝트 문서
 
@@ -168,6 +166,6 @@ GitHub 빌드는 새 버전을 알리기 위해 6시간마다 백그라운드에
 
 ## 라이선스
 
-Bada는 자유 소프트웨어입니다. [GNU General Public License](LICENSE) 버전 3 또는 그 이후 버전(`GPL-3.0-or-later`)의 조건에 따라 재배포하거나 수정할 수 있습니다. 본 소프트웨어에는 어떠한 보증도 제공되지 않으며, 자세한 내용은 라이선스 전문을 확인합니다.
+Bada는 자유 소프트웨어입니다. [GNU General Public License](LICENSE) 버전 3 또는 그 이후 버전(`GPL-3.0-or-later`)의 조건에 따라 재배포하거나 수정할 수 있습니다. 본 소프트웨어에는 어떠한 보증도 제공되지 않으며, 자세한 내용은 라이선스 전문을 확인하세요.
 
 일부 파일은 다른 프로젝트에서 가져왔으며 원래의 라이선스를 유지합니다. `core-protocol/src/main/proto/` 아래의 Google 프로토콜 버퍼 정의와 Gradle 래퍼 스크립트는 각 파일 헤더에 명시된 대로 Apache License 2.0이 적용됩니다. F-Droid 빌드에는 SIL Open Font License 1.1이 적용되는 Roboto Flex 폰트(`app/src/fdroid/res/font/`, `scripts/generate-roboto-flex-statics.sh`로 생성된 [googlefonts/roboto-flex](https://github.com/googlefonts/roboto-flex) 3.200 릴리스의 정적 인스턴스)가 포함되어 있으며, 자세한 내용은 [`licenses/RobotoFlex-OFL.txt`](licenses/RobotoFlex-OFL.txt)를 확인합니다. GitHub 빌드에는 폰트 파일이 포함되지 않으며, 실행 시 Google Play Services에서 Google Sans Flex를 불러옵니다.
